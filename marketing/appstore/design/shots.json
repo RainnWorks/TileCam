@@ -1,0 +1,154 @@
+{
+  "_note": "Story for the App Store screenshots. 'raw' names refer to files in marketing/appstore/raw/<device>/. Layouts are in build.py.",
+  "iphone": [
+    {
+      "id": "01-grid",
+      "layout": "device",
+      "raw": "01-grid-clean.png",
+      "accent": "#34c759",
+      "kicker": "Tile them all",
+      "headline": "Every camera.<br>One calm grid.",
+      "sub": "All your cameras live at once, with nothing in the way."
+    },
+    {
+      "id": "02-zoom",
+      "layout": "device",
+      "raw": "02-single-zoom.png",
+      "accent": "#34c759",
+      "kicker": "Zoom and pan",
+      "headline": "Pinch in on<br>anything.",
+      "sub": "Read a label or check the cot. TileCam remembers each view."
+    },
+    {
+      "id": "03-motion",
+      "layout": "device",
+      "raw": "03-motion-heatmap.png",
+      "accent": "#64d2ff",
+      "kicker": "Motion view",
+      "headline": "See the smallest<br>movement.",
+      "sub": "Breathing, Motion Flow and Heat Map, right on the video."
+    },
+    {
+      "id": "04-pip",
+      "layout": "device",
+      "raw": "04-pip-home.png",
+      "accent": "#34c759",
+      "kicker": "Picture in Picture",
+      "headline": "Keep watching<br>from any app.",
+      "sub": "The whole grid floats in a corner, every camera still live."
+    },
+    {
+      "id": "05-watch",
+      "layout": "watch-duo",
+      "raw": "watch-phone-puppies.png",
+      "watch": "watch-puppies.png",
+      "accent": "#34c759",
+      "kicker": "Apple Watch",
+      "headline": "The nursery,<br>on your wrist.",
+      "sub": "Send any camera to Apple Watch for a live, zoomable look."
+    },
+    {
+      "id": "06-audio",
+      "layout": "device",
+      "raw": "06-audio.png",
+      "accent": "#34c759",
+      "optional": true,
+      "kicker": "Live audio",
+      "headline": "Hear every<br>room.",
+      "sub": "Listen to any camera. Long press a tile to mute it."
+    },
+    {
+      "id": "07-private",
+      "layout": "private",
+      "raw": "01-grid-clean.png",
+      "accent": "#34c759",
+      "kicker": "Private by design",
+      "headline": "Your cameras.<br>Your server.",
+      "sub": "Video goes from your own go2rtc to your screen. No cloud, no account."
+    },
+    {
+      "id": "08-setup",
+      "layout": "device",
+      "raw": "08-setup-found.png",
+      "accent": "#34c759",
+      "kicker": "Set up in seconds",
+      "headline": "Enter an address.<br>That's it.",
+      "sub": "Point TileCam at your go2rtc server and pick your cameras."
+    }
+  ],
+  "ipad": [
+    {
+      "id": "01-grid",
+      "layout": "device",
+      "raw": "01-grid-clean.png",
+      "accent": "#34c759",
+      "kicker": "Tile them all",
+      "headline": "Every camera. One calm grid.",
+      "sub": "Turn an iPad into a camera wall. Every camera live, nothing in the way."
+    },
+    {
+      "id": "02-zoom",
+      "layout": "device",
+      "raw": "02-zoom-grid.png",
+      "accent": "#34c759",
+      "kicker": "Zoom and pan",
+      "headline": "Pinch in on anything.",
+      "sub": "Read a label or check the cot. TileCam remembers where you left each camera."
+    },
+    {
+      "id": "03-motion",
+      "layout": "device",
+      "raw": "03-motion-heatmap.png",
+      "accent": "#64d2ff",
+      "kicker": "Motion view",
+      "headline": "See the smallest movement.",
+      "sub": "Breathing makes small movements larger. Motion Flow and Heat Map show where things move."
+    },
+    {
+      "id": "04-pip",
+      "layout": "device",
+      "raw": "04-pip-home.png",
+      "accent": "#34c759",
+      "kicker": "Picture in Picture",
+      "headline": "Keep watching from any app.",
+      "sub": "The whole grid floats in a corner, every camera still live."
+    },
+    {
+      "id": "05-night",
+      "layout": "device",
+      "raw": "06-settings.png",
+      "accent": "#34c759",
+      "kicker": "Made for long watching",
+      "headline": "A camera wall that stays on.",
+      "sub": "Keep Screen Awake for a spare iPad on a stand. Dim Video for night viewing."
+    },
+    {
+      "id": "06-audio",
+      "layout": "device",
+      "raw": "06-audio.png",
+      "accent": "#34c759",
+      "optional": true,
+      "kicker": "Live audio",
+      "headline": "Hear every room.",
+      "sub": "Listen to any camera with a microphone. Long press a tile to mute it."
+    },
+    {
+      "id": "07-private",
+      "layout": "private",
+      "raw": "01-grid-clean.png",
+      "accent": "#34c759",
+      "kicker": "Private by design",
+      "headline": "Your cameras. Your server.",
+      "sub": "Video goes straight from your own go2rtc to your screen. No cloud, no account, no tracking."
+    },
+    {
+      "id": "08-setup",
+      "layout": "device",
+      "raw": "08-setup-found.png",
+      "accent": "#34c759",
+      "kicker": "Set up in seconds",
+      "headline": "Enter an address. That's it.",
+      "sub": "Point TileCam at your go2rtc server, tap Test, and pick your cameras."
+    }
+  ]
+}

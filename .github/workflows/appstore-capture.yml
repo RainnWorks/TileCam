@@ -10,8 +10,8 @@ on:
       runner:
         description: "Runner image"
         type: choice
-        default: macos-26
-        options: [macos-26, macos-15-intel]
+        default: macos-15-intel
+        options: [macos-15-intel, macos-26]
   push:
     paths:
       - ".github/workflows/appstore-capture.yml"
@@ -28,7 +28,8 @@ jobs:
       fail-fast: false
       matrix:
         target: [iphone, ipad, watch]
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    # Apple Silicon runners were short of capacity in Dec 2026; Intel runs.
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
