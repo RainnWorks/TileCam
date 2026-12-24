@@ -22,7 +22,7 @@
     {
       "id": "03-motion",
       "layout": "device",
-      "raw": "03-motion-heatmap.png",
+      "raw": "03-motion-flow.png",
       "accent": "#64d2ff",
       "kicker": "Motion view",
       "headline": "See the smallest<br>movement.",
@@ -40,7 +40,7 @@
     {
       "id": "05-watch",
       "layout": "watch-duo",
-      "raw": "watch-phone-rabbits.png",
+      "raw": "01-grid-clean.png",
       "watch": "watch-rabbits.png",
       "accent": "#34c759",
       "kicker": "Apple Watch",
@@ -88,7 +88,7 @@
     {
       "id": "03-motion",
       "layout": "device",
-      "raw": "03-motion-heatmap.png",
+      "raw": "03-motion-flow.png",
       "accent": "#64d2ff",
       "kicker": "Motion view",
       "headline": "See the smallest movement.",

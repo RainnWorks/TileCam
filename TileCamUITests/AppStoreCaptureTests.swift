@@ -11,8 +11,8 @@ import XCTest
 ///   - `testPreview` plays the preview storyboard while the workflow records the
 ///     simulator screen; it writes `mark <name> <unix time>` lines to
 ///     `TILECAM_CAPTURE_MARKS` so the edit can find each beat.
-///   - `testWatchPhone` shoots the iPhone half of the Watch story. The Watch
-///     screens come from the Watch app's debug-only demo feed, not from a test.
+///   - The Watch screens come from the Watch app's debug-only demo feed
+///     (capture.sh), not from a test.
 ///
 /// Only the demo server's six sample clips are ever shown. Never point this at a
 /// home server.
@@ -113,13 +113,10 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         let states = measureFill(streams: streams, focus: focus, extraZoom: extraZoom, unzoomed: unzoomed)
         let app = launch(streams: streams, extra: ["-streamViewStates", statesArg(states)] + extra)
         orient()
-        if !waitPlaying(app, streams) { unstick(app, streams) }
+        _ = waitPlaying(app, streams)
         return app
     }
 
-    /// On the simulator the first tile after launch sometimes never connects.
-    /// Removing it and adding it back (two taps on its name) reconnects it, the same
-    /// as a user would. It moves to the end of the grid.
     /// Where an element sits, or nil if it has gone. Reading `.frame` on an element
     /// that just hid (the name bar auto-hides) fails the whole test; a snapshot
     /// only throws.
@@ -128,20 +125,13 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         return CGPoint(x: f.midX, y: f.midY)
     }
 
-    private func unstick(_ app: XCUIApplication, _ names: [String]) {
-        for name in names where !tile(app, name).exists {
-            print("unsticking \(name)")
-            chrome(app, true, tapOn: names.first { $0 != name } ?? name)
-            // Looking up an element takes seconds while tiles play, long enough for
-            // the name bar to hide again. Read the position once, then tap there.
-            let token = app.buttons[label(name)]
-            guard token.waitForExistence(timeout: 5), let at = center(token) else { continue }
-            tapPoint(app, at)                       // remove (keeps the bar up)
-            Thread.sleep(forTimeInterval: 1.5)
-            tapPoint(app, at)                       // add back
-            _ = tile(app, name).waitForExistence(timeout: 25)
-        }
-        chrome(app, false, tapOn: names.first ?? "")
+    /// Pinches a playing tile open, if it is on screen with a usable frame (a tile
+    /// mid-layout can report an infinite one, which XCUITest turns into a crash).
+    private func pinch(_ app: XCUIApplication, _ name: String) {
+        let t = tile(app, name)
+        guard t.exists, let f = (try? t.snapshot())?.frame,
+              f.width.isFinite, f.height.isFinite, f.width > 10, f.height > 10 else { return }
+        t.pinch(withScale: 2.4, velocity: 1.0)
     }
 
     /// Taps a screen point without looking up an element.
@@ -401,7 +391,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             tapPoint(app, p)
             Thread.sleep(forTimeInterval: 0.7)
         }
-        if !waitPlaying(app, cameras, first: 20) { unstick(app, cameras) }
+        _ = waitPlaying(app, cameras, first: 20)
         mark("grid-full")
         Thread.sleep(forTimeInterval: 1.5)
         chrome(app, false, tapOn: cameras[0])
@@ -413,10 +403,10 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         mark("zoom-start")
         // Marks go right after each gesture: finding the element can take seconds
         // when six tiles are playing, the gesture itself about one.
-        if tile(app, pinchCam).exists { tile(app, pinchCam).pinch(withScale: 2.4, velocity: 1.0) }
+        pinch(app, pinchCam)
         mark("pinch1")
         Thread.sleep(forTimeInterval: 2.4)
-        if tile(app, closerCam).exists { tile(app, closerCam).pinch(withScale: 2.4, velocity: 1.0) }
+        pinch(app, closerCam)
         mark("pinch2")
         Thread.sleep(forTimeInterval: 2.6)
         mark("zoom-end")
@@ -437,22 +427,5 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         Thread.sleep(forTimeInterval: 4)
         mark("end")
         Thread.sleep(forTimeInterval: 2)
-    }
-
-    // MARK: - Apple Watch, iPhone side
-
-    /// The iPhone half of the Watch story: one camera filled and zoomed onto
-    /// its subject, controls showing, with the Send to Apple Watch button.
-    /// The Watch screens themselves come from the Watch app's demo feed.
-    func testWatchPhone() {
-        XCUIDevice.shared.orientation = .portrait
-        let name = closerCam
-        let app = launchFilled(streams: [name], focus: subject, extraZoom: [name: 1.3],
-                               extra: ["-uiTestForceWatchUI", "YES"])
-        Thread.sleep(forTimeInterval: 3)
-        chrome(app, true, tapOn: name)
-        if app.buttons["Send to Apple Watch"].waitForExistence(timeout: 8) {
-            snap("watch-phone-\(name)")
-        }
     }
 }

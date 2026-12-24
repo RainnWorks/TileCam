@@ -110,8 +110,6 @@ case "$TARGET" in
     record_start "$OUT/preview-raw.mov"
     runtest testPreview preview
     record_stop
-    # The iPhone side of the Watch story: a camera with its Send to Apple Watch button.
-    [ "$TARGET" = iphone ] && runtest testWatchPhone watchphone
     ;;
   watch)
     # The Watch runs on its own with the debug-only demo feed (DemoFeed.swift):
