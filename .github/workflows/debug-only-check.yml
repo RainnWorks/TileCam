@@ -13,8 +13,9 @@ concurrency:
 
 jobs:
   check:
-    runs-on: macos-15
-    timeout-minutes: 45
+    # Build only, so Intel is fine; arm64 runners often sit queued for capacity.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
