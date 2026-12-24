@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0250CB6F511F6F122AA9AA78 /* TileCam.storekit in Resources */ = {isa = PBXBuildFile; fileRef = 458CF3AAAD97BF2D68FA8141 /* TileCam.storekit */; };
+		032C2955741D77282AB29DDD /* AACStreamDecoder.swift in Sources */ = {isa = PBXBuildFile; fileRef = F9B63C46EE7AA65BD6F3C1B1 /* AACStreamDecoder.swift */; };
 		06F55BC1AEDA57073984F192 /* CameraListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FBB2E49218EDC1AAB4EE1A2 /* CameraListView.swift */; };
 		12CAD4FE3336683AD644FDE6 /* WebRTC in Frameworks */ = {isa = PBXBuildFile; productRef = 3025EDD3D923195DFB2AA356 /* WebRTC */; };
 		1638F83C880CA6E2CD0AEBA5 /* Go2RTCService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2029643D2311D3947CB7BE53 /* Go2RTCService.swift */; };
@@ -22,9 +23,11 @@
 		4199C2DA076A70008435AE7E /* TileCamWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 6F4022B24DDBA44BB6797264 /* TileCamWatch.app */; platformFilter = ios; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4E2C4865B271C3577E590811 /* EulerianMagnifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5CBE2E3AABF8089C9CB27B /* EulerianMagnifier.swift */; };
 		5508B6BFB3F7C2555A011E22 /* WatchPaywallView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7B7743AD623A88289AF7C1A /* WatchPaywallView.swift */; };
+		55F0B01232B7B6D500F299A6 /* FMP4AudioDemuxer.swift in Sources */ = {isa = PBXBuildFile; fileRef = F50754D86C84D0C3A741661E /* FMP4AudioDemuxer.swift */; };
 		568D24402C66DFF0F7BACB0B /* MotionAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9230725F297FA88F5C769F2 /* MotionAnalyzer.swift */; };
 		64418B09074B87E4321FE4CB /* WristBehaviorPickerWatch.swift in Sources */ = {isa = PBXBuildFile; fileRef = A089E889ED84A3635B8E3AB0 /* WristBehaviorPickerWatch.swift */; };
 		657D107BEC12C8D5CF69C8D9 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 18E8785D6B15F26FB5037751 /* PrivacyInfo.xcprivacy */; };
+		66D6321D17FC5245656A06A3 /* ADTS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5897F012D6156AC2DB3798CE /* ADTS.swift */; };
 		6EBB00E5A301B7EC7CD74978 /* WatchSettingsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F64F3E0E7F4B87C096F6B872 /* WatchSettingsPanel.swift */; };
 		6FE216CD157D6F011FA52FD4 /* TileCamUITestCase.swift in Sources */ = {isa = PBXBuildFile; fileRef = 829113ABCDEB644A99805A15 /* TileCamUITestCase.swift */; };
 		73622F9C278330644F58ACD6 /* PiPManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FF7321744C3B5ECB43E48EA /* PiPManager.swift */; };
@@ -48,6 +51,7 @@
 		DDFE2B8B57070194796AC490 /* StreamTileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B00516D3FD64CB4FF244CCC0 /* StreamTileView.swift */; };
 		DF0314DFC40FF78972474BDA /* TileGridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8EBCE6FEDDD03572ED8F70CA /* TileGridView.swift */; };
 		EB3B869F306C26E7B089F010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 806189DE7D7D0CC0C2D22C44 /* Assets.xcassets */; };
+		EEFA5E708A22C5751629871F /* ADTS.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5897F012D6156AC2DB3798CE /* ADTS.swift */; };
 		F01F33212AAD976B96399BBD /* SettingsPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A405F6453DFEB94D973D7E56 /* SettingsPanel.swift */; };
 		F04DA8688BB0113FA259278C /* AudioChunkPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AE1D87AD70C0BAF3DA78D03 /* AudioChunkPlayer.swift */; };
 		FA107006D1AD90D2C4C1890D /* MotionFlowAnalyzer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69613F4BA57BE00DA4FDED70 /* MotionFlowAnalyzer.swift */; };
@@ -100,6 +104,7 @@
 		475FEC888AA354351E12C289 /* MotionVisualizationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionVisualizationView.swift; sourceTree = "<group>"; };
 		4A92A2C14BCB88C6D8061FCE /* TileCamUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = TileCamUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		5245D77A923657A66BB2C3C2 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		5897F012D6156AC2DB3798CE /* ADTS.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ADTS.swift; sourceTree = "<group>"; };
 		5FBB2E49218EDC1AAB4EE1A2 /* CameraListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraListView.swift; sourceTree = "<group>"; };
 		6791C2F579AD4DD4450F019D /* WatchSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSettingsView.swift; sourceTree = "<group>"; };
 		69613F4BA57BE00DA4FDED70 /* MotionFlowAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MotionFlowAnalyzer.swift; sourceTree = "<group>"; };
@@ -134,8 +139,10 @@
 		D66F3888A3843CDAC8AC37AB /* MarketingCaptureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarketingCaptureTests.swift; sourceTree = "<group>"; };
 		E038AE26150C1591BE8CB02C /* IntensityHeatmapAnalyzer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IntensityHeatmapAnalyzer.swift; sourceTree = "<group>"; };
 		E7B7743AD623A88289AF7C1A /* WatchPaywallView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPaywallView.swift; sourceTree = "<group>"; };
+		F50754D86C84D0C3A741661E /* FMP4AudioDemuxer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FMP4AudioDemuxer.swift; sourceTree = "<group>"; };
 		F63C3A7399519AF17932346C /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
 		F64F3E0E7F4B87C096F6B872 /* WatchSettingsPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSettingsPanel.swift; sourceTree = "<group>"; };
+		F9B63C46EE7AA65BD6F3C1B1 /* AACStreamDecoder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AACStreamDecoder.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -155,6 +162,7 @@
 			children = (
 				7527947D237D6DEA89275766 /* AudioSessionManager.swift */,
 				6A5CBE2E3AABF8089C9CB27B /* EulerianMagnifier.swift */,
+				F50754D86C84D0C3A741661E /* FMP4AudioDemuxer.swift */,
 				2029643D2311D3947CB7BE53 /* Go2RTCService.swift */,
 				E038AE26150C1591BE8CB02C /* IntensityHeatmapAnalyzer.swift */,
 				A9230725F297FA88F5C769F2 /* MotionAnalyzer.swift */,
@@ -210,6 +218,7 @@
 		57C6D313D2B3CE6E0E2CA01D /* Services */ = {
 			isa = PBXGroup;
 			children = (
+				F9B63C46EE7AA65BD6F3C1B1 /* AACStreamDecoder.swift */,
 				7AE1D87AD70C0BAF3DA78D03 /* AudioChunkPlayer.swift */,
 				A1FBFCC7989DD4A291DD653F /* ExtendedRuntimeManager.swift */,
 				928F964C4F434893423CC314 /* WatchSessionManager.swift */,
@@ -223,6 +232,7 @@
 			children = (
 				458CF3AAAD97BF2D68FA8141 /* TileCam.storekit */,
 				910A16A41C0679343A99BDEB /* GlassView */,
+				93025AA8BA984CF43BDCB48A /* Shared */,
 				54DCD5FCF923D117B7BDDB7E /* TileCamUITests */,
 				2A86706BCEFB2772EB106242 /* TileCamWatch */,
 				8B03DA015B4661CA2917EA81 /* Products */,
@@ -271,6 +281,14 @@
 				9481CF6F3D03253BC218E744 /* Views */,
 			);
 			path = GlassView;
+			sourceTree = "<group>";
+		};
+		93025AA8BA984CF43BDCB48A /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				5897F012D6156AC2DB3798CE /* ADTS.swift */,
+			);
+			path = Shared;
 			sourceTree = "<group>";
 		};
 		9481CF6F3D03253BC218E744 /* Views */ = {
@@ -449,10 +467,12 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				EEFA5E708A22C5751629871F /* ADTS.swift in Sources */,
 				7BA9A19D09B42BCB0319366B /* AudioSessionManager.swift in Sources */,
 				19DDC074538FE6CBAA10FD95 /* AudioWaveformIndicator.swift in Sources */,
 				74A1D7DC59FFE86BB4F79CF8 /* ContentView.swift in Sources */,
 				4E2C4865B271C3577E590811 /* EulerianMagnifier.swift in Sources */,
+				55F0B01232B7B6D500F299A6 /* FMP4AudioDemuxer.swift in Sources */,
 				A700858E8D7DAA7E587EF49B /* GlassBackground.swift in Sources */,
 				1638F83C880CA6E2CD0AEBA5 /* Go2RTCService.swift in Sources */,
 				30CC8FF95F8EF22BB5C03C0A /* IntensityHeatmapAnalyzer.swift in Sources */,
@@ -480,6 +500,8 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				032C2955741D77282AB29DDD /* AACStreamDecoder.swift in Sources */,
+				66D6321D17FC5245656A06A3 /* ADTS.swift in Sources */,
 				F04DA8688BB0113FA259278C /* AudioChunkPlayer.swift in Sources */,
 				06F55BC1AEDA57073984F192 /* CameraListView.swift in Sources */,
 				95D59AF0DE39B42B5B711E6C /* CameraSnapshotView.swift in Sources */,

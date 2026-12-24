@@ -82,15 +82,20 @@ final class Go2RTCService: Sendable {
         return (url, streamSession)
     }
 
-    /// Opens an MP3 audio stream from go2rtc. Returns URL + long-lived session.
+    /// Opens an audio-only fragmented MP4 stream with AAC audio from go2rtc.
+    /// Returns URL + long-lived session. go2rtc has no MP3 endpoint, and its
+    /// `stream.aac` only copies AAC; the MP4 output also transcodes G.711/PCM to AAC.
     func openAudioStream(streamName: String) throws -> (URL, URLSession) {
         guard var components = URLComponents(
-            url: baseURL.appendingPathComponent("api/stream.mp3"),
+            url: baseURL.appendingPathComponent("api/stream.mp4"),
             resolvingAgainstBaseURL: false
         ) else {
             throw Go2RTCError.invalidResponse
         }
-        components.queryItems = [URLQueryItem(name: "src", value: streamName)]
+        components.queryItems = [
+            URLQueryItem(name: "src", value: streamName),
+            URLQueryItem(name: "audio", value: "aac"),
+        ]
 
         guard let url = components.url else {
             throw Go2RTCError.invalidResponse

@@ -40,7 +40,7 @@ enum StreamMode: String, CaseIterable, Identifiable {
 }
 
 /// Manages WatchConnectivity on the Watch side.
-/// Receives tagged data payloads: 0x01 = JPEG frame, 0x02 = MP3 audio chunk.
+/// Receives tagged data payloads: 0x01 = JPEG frame, 0x02 = AAC (ADTS) audio chunk.
 @MainActor
 final class WatchSessionManager: NSObject, ObservableObject {
     static let shared = WatchSessionManager()
@@ -426,7 +426,7 @@ extension WatchSessionManager: WCSessionDelegate {
             }
         case 0x02: // Audio chunk (MP3)
             Task { @MainActor in
-                self.audioPlayer.enqueue(mp3Data: Data(payload))
+                self.audioPlayer.enqueue(aacData: Data(payload))
             }
         default:
             break
