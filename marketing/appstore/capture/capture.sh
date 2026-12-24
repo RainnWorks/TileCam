@@ -103,7 +103,10 @@ record_stop() { kill -INT "$REC" 2>/dev/null; wait "$REC" 2>/dev/null; sleep 1; 
 
 case "$TARGET" in
   iphone|ipad)
-    runtest testScreens screens
+    for m in testScreenA_Grid testScreenB_ZoomGrid testScreenC_SingleZoom \
+             testScreenD_Motion testScreenE_Audio testScreenF_Panels; do
+      runtest "$m" "screens-${m#testScreen}"
+    done
     record_start "$OUT/preview-raw.mov"
     runtest testPreview preview
     record_stop

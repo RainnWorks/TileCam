@@ -6,7 +6,8 @@ import XCTest
 ///
 /// Skipped unless the runner sets `TILECAM_APPSTORE_CAPTURE=1`, so it never runs in
 /// normal test suites. Run by `.github/workflows/appstore-capture.yml`:
-///   - `testScreens` saves one screenshot per story beat as an xcresult attachment.
+///   - `testScreenA_Grid` ... `testScreenF_Panels` save one screenshot per story
+///     beat as an xcresult attachment, one scene per test.
 ///   - `testPreview` plays the preview storyboard while the workflow records the
 ///     simulator screen; it writes `mark <name> <unix time>` lines to
 ///     `TILECAM_CAPTURE_MARKS` so the edit can find each beat.
@@ -268,18 +269,22 @@ final class AppStoreCaptureTests: TileCamUITestCase {
 
     // MARK: - Screenshots
 
-    func testScreens() {
-        // 1. The grid: six cameras, each zoomed to fill its tile.
-        var app = launchFilled(streams: cameras, focus: subject)
+    // One test per scene: a failed lookup or launch in one scene ends only that
+    // test, and the next starts fresh. capture.sh runs each on its own.
+
+    /// 1. The grid: six cameras, each zoomed to fill its tile.
+    func testScreenA_Grid() {
+        let app = launchFilled(streams: cameras, focus: subject)
         Thread.sleep(forTimeInterval: 4)
         snap("01-grid-chrome")
         chrome(app, false, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 1.5)
         snap("01-grid-clean")
+    }
 
-        // 2. Zoom: two tiles pinched in close on their subject, the rest filled.
-        app = launchFilled(streams: cameras, focus: subject,
-                           extraZoom: deepZoom)
+    /// 2. Zoom: two tiles pinched in close on their subject, the rest filled.
+    func testScreenB_ZoomGrid() {
+        let app = launchFilled(streams: cameras, focus: subject, extraZoom: deepZoom)
         Thread.sleep(forTimeInterval: 3)
         chrome(app, false, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 1.5)
@@ -287,25 +292,20 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         chrome(app, true, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 0.8)
         snap("02-zoom-grid-chrome")
+    }
 
-        // 2b. One camera full screen, zoomed onto its subject.
-        app = launchFilled(streams: [singleCam], focus: subject, extraZoom: [singleCam: 1.3])
+    /// 2b. One camera full screen, zoomed onto its subject.
+    func testScreenC_SingleZoom() {
+        let app = launchFilled(streams: [singleCam], focus: subject, extraZoom: [singleCam: 1.3])
         Thread.sleep(forTimeInterval: 2)
         chrome(app, false, tapOn: singleCam)
         Thread.sleep(forTimeInterval: 1)
         snap("02-single-zoom")
+    }
 
-        // 2c. Before and after: the same grid at 1x (aspect fit) for the zoom story.
-        app = launch(streams: cameras, extra: ["-streamViewStates", "<7b7d>"])
-        orient()
-        if !waitPlaying(app, cameras) { unstick(app, cameras) }
-        Thread.sleep(forTimeInterval: 2)
-        chrome(app, false, tapOn: cameras[0])
-        Thread.sleep(forTimeInterval: 1.5)
-        snap("02-grid-1x")
-
-        // 3. Motion view, every mode, on a four-camera grid.
-        app = launchFilled(streams: four, focus: subject)
+    /// 3. Motion view, every mode, on a four-camera grid.
+    func testScreenD_Motion() {
+        let app = launchFilled(streams: four, focus: subject)
         Thread.sleep(forTimeInterval: 2)
         for mode in ["breathing", "flow", "heatmap"] {
             // Each tap moves on one mode: off, Breathing, Motion Flow, Heat Map.
@@ -317,33 +317,21 @@ final class AppStoreCaptureTests: TileCamUITestCase {
                 snap("03-motion-\(mode)")
             }
         }
+    }
 
-        // 3b. Live audio: the porch and garden clips have sound. The waveform on each
-        // tile shows the level; long press mutes one.
-        app = launchFilled(streams: four, focus: subject)
+    /// 3b. Live audio: the porch and garden clips have sound. The waveform on each
+    /// tile shows the level; long press mutes one.
+    func testScreenE_Audio() {
+        let app = launchFilled(streams: four, focus: subject)
         Thread.sleep(forTimeInterval: 4)
         chrome(app, false, tapOn: four[0])
         Thread.sleep(forTimeInterval: 1.5)
         snap("06-audio")
+    }
 
-        // 4. Picture in Picture: leave the app with four cameras playing.
-        app = launchFilled(streams: four, focus: subject)
-        Thread.sleep(forTimeInterval: 3)
-        XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 5)
-        snap("04-pip-home")
-        app.activate()
-        Thread.sleep(forTimeInterval: 2)
-
-        // 5. Two cameras (a spare layout for the story).
-        app = launchFilled(streams: two, focus: subject)
-        Thread.sleep(forTimeInterval: 3)
-        chrome(app, false, tapOn: two[0])
-        Thread.sleep(forTimeInterval: 1)
-        snap("05-two")
-
-        // 6-8. Panels over the filled six-camera grid.
-        app = launchFilled(streams: cameras, focus: subject)
+    /// 6-8. Panels over the filled six-camera grid.
+    func testScreenF_Panels() {
+        let app = launchFilled(streams: cameras, focus: subject)
         Thread.sleep(forTimeInterval: 2)
         let settings = app.buttons["Settings"]
         chrome(app, true, tapOn: cameras[0])
@@ -379,7 +367,6 @@ final class AppStoreCaptureTests: TileCamUITestCase {
                 snap("08-setup-found")
             }
         }
-        app.terminate()
     }
 
     // MARK: - App preview storyboard
