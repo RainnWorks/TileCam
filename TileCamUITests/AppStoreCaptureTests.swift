@@ -456,24 +456,27 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     // MARK: - Apple Watch relay
 
     /// Sends cameras to the paired Watch simulator, pausing on each so the workflow's
-    /// Watch screenshot loop catches it.
+    /// Watch screenshot loop catches it. Each camera gets its own launch with one
+    /// tile: with several tiles playing, the simulator answers UI lookups too slowly.
     func testWatchRelay() {
-        // Four cameras keep the iPhone simulator responsive while it relays.
-        let app = launchFilled(streams: four, focus: subject, extraZoom: [four[2]: 2.0])
-        Thread.sleep(forTimeInterval: 6)   // Watch list fills in
+        // The Watch's camera list: four cameras on the iPhone, no lookups needed.
+        var app = launch(streams: four)
+        XCUIDevice.shared.orientation = .portrait
+        Thread.sleep(forTimeInterval: 25)
         mark("watch-list")
-        snap("watch-phone-grid")
+        Thread.sleep(forTimeInterval: 8)
 
-        // The Watch gets each tile's framing, including the garden's closer zoom.
         for name in watchSends {
-            guard tile(app, name).exists else { continue }
-            let send = app.otherElements["Stream: \(label(name))"].buttons["Send to Apple Watch"]
+            app = launchFilled(streams: [name], focus: subject,
+                               extraZoom: name == watchSends[2] ? [name: 1.6] : [:])
+            Thread.sleep(forTimeInterval: 2)
+            let send = app.buttons["Send to Apple Watch"]
             chrome(app, true, tapOn: name)
-            if send.waitForExistence(timeout: 5) {
+            if send.waitForExistence(timeout: 8) {
                 send.tap()
                 mark("watch-\(name)")
                 snap("watch-phone-\(name)")
-                Thread.sleep(forTimeInterval: 10)
+                Thread.sleep(forTimeInterval: 12)
             } else {
                 mark("watch-\(name)-nobutton")
             }

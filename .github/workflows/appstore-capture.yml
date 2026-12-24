@@ -35,11 +35,12 @@ jobs:
           targets="${{ inputs.targets }}"
           [ -n "$targets" ] || targets="$(tr '\n' ' ' < marketing/appstore/capture/targets.txt)"
           # Apple Silicon only: the Intel simulator records 1-2 frames a second with
-          # six live tiles. macos-26 jobs often wait 15+ minutes and get dropped, so iPhone and Watch
-          # use macos-15 (also Apple Silicon, with Xcode 26).
+          # six live tiles. iPhone and iPad need macos-26: on the slower macos-15
+          # machines UI lookups time out with six 1080p tiles playing. The Watch job
+          # plays one tile at a time, so it takes macos-15, which is easier to get.
           python3 - "$targets" >> "$GITHUB_OUTPUT" <<'EOF'
           import json, sys
-          runner = {"iphone": "macos-15", "ipad": "macos-26", "watch": "macos-15"}
+          runner = {"iphone": "macos-26", "ipad": "macos-26", "watch": "macos-15"}
           inc = [{"target": t, "runner": runner[t]} for t in sys.argv[1].split() if t in runner]
           print("matrix=" + json.dumps({"include": inc}))
           EOF

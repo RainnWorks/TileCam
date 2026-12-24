@@ -21,7 +21,11 @@ def attachments(src, dst, dev):
             continue
         for test in json.load(open(man)):
             for a in test.get("attachments", []):
+                if not a["exportedFileName"].lower().endswith(".png"):
+                    continue   # debug descriptions, UI snapshots, failure videos
                 name = a.get("suggestedHumanReadableName", a["exportedFileName"])
+                if name.startswith(("Debug description", "App UI", "UI Snapshot", "Screenshot")):
+                    continue
                 name = re.sub(r"_\d+_[0-9A-F-]{36}", "", name)   # "01-grid_0_<uuid>.png"
                 if not name.endswith(".png"):
                     name = os.path.splitext(name)[0] + ".png"
