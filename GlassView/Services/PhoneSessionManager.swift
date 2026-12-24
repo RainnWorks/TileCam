@@ -606,7 +606,7 @@ final class PhoneSessionManager: NSObject, ObservableObject {
         return uiImage.jpegData(compressionQuality: 0.6) ?? jpegData
     }
 
-    // MARK: - Audio: Stream /api/stream.mp3 (MP3 frame-aligned chunking)
+    // MARK: - Audio: go2rtc audio-only MP4 -> ADTS AAC chunks for the Watch
 
     private func startAudioStreaming(service: Go2RTCService, streamName: String) {
         audioTask = Task.detached { [weak self] in
@@ -634,7 +634,9 @@ final class PhoneSessionManager: NSObject, ObservableObject {
                     return
                 }
 
-                var buffer = Data()
+                var demuxer = FMP4AudioDemuxer()
+                var incoming = Data()
+                var outgoing = Data()
 
                 for try await byte in bytes {
                     if Task.isCancelled { break }
@@ -642,20 +644,16 @@ final class PhoneSessionManager: NSObject, ObservableObject {
                         watchdog.cancel()
                         log.info("Audio stream first data received")
                     }
-                    buffer.append(byte)
+                    incoming.append(byte)
+                    guard incoming.count >= 512 else { continue }
 
-                    // Accumulate until we have enough data, then split on MP3 frame boundaries
-                    if buffer.count >= 4096 {
-                        let splitPoint = Self.findLastMP3FrameBoundary(in: buffer)
-                        let chunk: Data
-                        if splitPoint > 0 {
-                            chunk = buffer.prefix(splitPoint)
-                            buffer = Data(buffer.suffix(from: splitPoint))
-                        } else {
-                            chunk = buffer
-                            buffer = Data()
-                        }
-                        await self?.sendTaggedData(tag: .audioChunk, payload: chunk)
+                    // The demuxer returns whole ADTS frames only, so the Watch
+                    // decoder never sees a frame split across two messages.
+                    outgoing.append(demuxer.append(incoming))
+                    incoming.removeAll(keepingCapacity: true)
+                    if outgoing.count >= 2048 {
+                        await self?.sendTaggedData(tag: .audioChunk, payload: outgoing)
+                        outgoing = Data()
                     }
                 }
             } catch {
@@ -664,17 +662,6 @@ final class PhoneSessionManager: NSObject, ObservableObject {
                 }
             }
         }
-    }
-
-    /// Finds the last MP3 sync word (0xFF 0xE0+) boundary in the buffer.
-    private nonisolated static func findLastMP3FrameBoundary(in data: Data) -> Int {
-        guard data.count > 2 else { return 0 }
-        for i in stride(from: data.count - 2, through: 1, by: -1) {
-            if data[data.startIndex + i] == 0xFF && (data[data.startIndex + i + 1] & 0xE0) == 0xE0 {
-                return i
-            }
-        }
-        return 0
     }
 
     // MARK: - Send to Watch

@@ -43,6 +43,7 @@ targets:
     platform: iOS
     sources:
       - GlassView
+      - Shared
     settings:
       base:
         INFOPLIST_FILE: GlassView/Info.plist
@@ -91,6 +92,7 @@ targets:
     platform: watchOS
     sources:
       - TileCamWatch
+      - Shared
     settings:
       base:
         INFOPLIST_FILE: TileCamWatch/Info.plist
