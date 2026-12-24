@@ -443,7 +443,8 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     /// Sends cameras to the paired Watch simulator, pausing on each so the workflow's
     /// Watch screenshot loop catches it.
     func testWatchRelay() {
-        let app = launchFilled(streams: cameras, focus: subject, extraZoom: [cameras[0]: 2.0])
+        // Four cameras keep the iPhone simulator responsive while it relays.
+        let app = launchFilled(streams: four, focus: subject, extraZoom: [four[2]: 2.0])
         Thread.sleep(forTimeInterval: 6)   // Watch list fills in
         mark("watch-list")
         snap("watch-phone-grid")

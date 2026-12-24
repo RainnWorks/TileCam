@@ -111,16 +111,29 @@ case "$TARGET" in
     ;;
   watch)
     APPDIR=$(find "$DD/Build/Products" -maxdepth 2 -name "TileCamWatch.app" -path "*watchsimulator*" | head -1)
-    log "watch app: $APPDIR"
+    PHONEAPP=$(find "$DD/Build/Products" -maxdepth 2 -name "TileCam.app" -path "*iphonesimulator*" | head -1)
+    log "watch app: $APPDIR  phone app: $PHONEAPP"
     boot "$WATCH"; statusbar "$WATCH"
-    xcrun simctl install "$WATCH" "$APPDIR" || log "watch install failed"
+    # WatchConnectivity needs an active pair and the Watch app installed as the
+    # iPhone app's companion, as on real devices: install the iPhone app (which
+    # embeds the Watch app) and give the pair time to sync it over.
+    xcrun simctl pair_activate "$(xcrun simctl list pairs -j | python3 -c "
+import json,sys
+for k,v in json.load(sys.stdin)['pairs'].items():
+    if v['watch']['udid']=='$WATCH': print(k)")" 2>/dev/null || log "pair_activate failed"
+    xcrun simctl list pairs | sed -n 1,12p
+    xcrun simctl install "$DEV" "$PHONEAPP" || log "phone install failed"
+    sleep 25
+    xcrun simctl listapps "$WATCH" 2>/dev/null | grep -q works.rainn.tilecam.watchkitapp \
+      && log "watch app arrived through the pair" \
+      || { log "installing watch app directly"; xcrun simctl install "$WATCH" "$APPDIR"; }
     xcrun simctl spawn "$WATCH" defaults write works.rainn.tilecam.watchkitapp watchUnlocked -bool YES || true
     xcrun simctl launch "$WATCH" works.rainn.tilecam.watchkitapp || log "watch launch failed"
     mkdir -p "$OUT/watch-shots"
     ( i=0; while [ ! -f "$OUT/stop" ]; do
         i=$((i+1)); f=$(printf "%s/watch-shots/w%04d-%s.png" "$OUT" "$i" "$(python3 -c 'import time;print(int(time.time()))')")
         xcrun simctl io "$WATCH" screenshot "$f" >/dev/null 2>&1
-        sleep 1.5
+        sleep 1
       done ) &
     LOOP=$!
     # Watch recording too, for a possible Watch clip in the previews.
