@@ -7,11 +7,9 @@ name: App Store capture
 on:
   workflow_dispatch:
     inputs:
-      runner:
-        description: "Runner image"
-        type: choice
-        default: macos-26
-        options: [macos-26, macos-15, macos-15-intel]
+      targets:
+        description: "Targets, space separated (iphone ipad watch)"
+        default: "iphone ipad watch"
   push:
     paths:
       - ".github/workflows/appstore-capture.yml"
@@ -23,14 +21,34 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Picks the targets (a push runs those in marketing/appstore/capture/targets.txt)
+  # and a runner for each, so unwanted targets never wait for a Mac.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          targets="${{ inputs.targets }}"
+          [ -n "$targets" ] || targets="$(tr '\n' ' ' < marketing/appstore/capture/targets.txt)"
+          # Apple Silicon only: the Intel simulator records 1-2 frames a second with
+          # six live tiles. The Watch job waited 15+ minutes for macos-26 twice, so it
+          # uses macos-15 (also Apple Silicon, with Xcode 26).
+          python3 - "$targets" >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, sys
+          runner = {"iphone": "macos-26", "ipad": "macos-26", "watch": "macos-15"}
+          inc = [{"target": t, "runner": runner[t]} for t in sys.argv[1].split() if t in runner]
+          print("matrix=" + json.dumps({"include": inc}))
+          EOF
+
   capture:
+    needs: plan
     strategy:
       fail-fast: false
-      matrix:
-        target: [iphone, ipad, watch]
-    # Apple Silicon: the Intel simulator records only 1-2 frames a second with six
-    # live tiles, too choppy for app previews.
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +65,7 @@ jobs:
           xcrun simctl list runtimes
 
       - name: Install xcodegen
-        # The release zip, not Homebrew: brew update takes 10+ minutes on Intel runners.
+        # The release zip, not Homebrew: brew update takes 10+ minutes on some runners.
         run: |
           curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
           unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen

@@ -133,6 +133,16 @@ case "$TARGET" in
     ;;
 esac
 
+# simctl's raw recordings run to gigabytes. Keep a near-lossless copy at native
+# size instead, with each frame's original timing (the editor relies on it).
+for mov in "$OUT"/*.mov; do
+  [ -f "$mov" ] || continue
+  if command -v ffmpeg >/dev/null; then
+    ffmpeg -v error -y -i "$mov" -c:v libx264 -preset veryfast -crf 16 -fps_mode passthrough -an "${mov%.mov}.small.mov" \
+      && mv "${mov%.mov}.small.mov" "$mov"
+  fi
+done
+
 # Keep the xcresult bundles out of the artifact: attachments are exported.
 rm -rf "$OUT"/*.xcresult
 ls -la "$OUT"
