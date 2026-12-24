@@ -10,7 +10,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OUT:-$ROOT/build/first-launch}"
 DD="$ROOT/build/dd"
 SERVER="${TILECAM_TEST_SERVER:-https://tilecam-demo.thenairn.com}"
-STREAMS="${TILECAM_FIRST_LAUNCH_STREAMS:-garden,porch,driveway,barn}"
+STREAMS="${TILECAM_FIRST_LAUNCH_STREAMS:-garden,porch,driveway,barn,rabbits,night_street}"
 mkdir -p "$OUT"
 cd "$ROOT"
 log() { echo "[$(date +%H:%M:%S)] $*"; }
@@ -44,17 +44,62 @@ xcrun simctl spawn "$DEV" log stream --level debug --style compact \
   --predicate 'subsystem == "works.rainn.tilecam"' > "$OUT/app.log" 2>&1 &
 LOGPID=$!
 
-TEST_RUNNER_TILECAM_TEST_SERVER="$SERVER" \
-TEST_RUNNER_TILECAM_FIRST_LAUNCH_STREAMS="$STREAMS" \
-xcodebuild test-without-building -project TileCam.xcodeproj -scheme TileCam \
-  -destination "id=$DEV" -derivedDataPath "$DD" \
-  -only-testing:TileCamUITests/FirstLaunchTests \
-  -resultBundlePath "$OUT/first-launch.xcresult" "${SIGN[@]}" > "$OUT/test.log" 2>&1
-STATUS=$?
+# ---- 1. Plain cold launches, read from the app's own log --------------------
+# No UI test in the loop: Intel simulators time out reading the screen while
+# several tiles play, so this part works on every runner. Launch 1 saves the
+# cameras (debug launch arguments), launches 2 and 3 start from the saved ones.
+APP=$(find "$DD/Build/Products" -maxdepth 2 -name TileCam.app -path '*iphonesimulator*' | head -n 1)
+BUNDLE=works.rainn.tilecam
+xcrun simctl install "$DEV" "$APP"
+PLAY_TIMEOUT="${PLAY_TIMEOUT:-60}"
+FAILED=0
+IFS=',' read -ra NAMES <<< "$STREAMS"
+for round in 1 2 3; do
+  xcrun simctl terminate "$DEV" "$BUNDLE" 2>/dev/null || true
+  sleep 2
+  from=$(wc -l < "$OUT/app.log")
+  if [ "$round" = 1 ]; then
+    xcrun simctl launch "$DEV" "$BUNDLE" -uiTestServerURL "$SERVER" -uiTestStreams "$STREAMS" >/dev/null
+  else
+    xcrun simctl launch "$DEV" "$BUNDLE" >/dev/null
+  fi
+  t0=$(date +%s); missing=("${NAMES[@]}")
+  while [ ${#missing[@]} -gt 0 ] && [ $(( $(date +%s) - t0 )) -lt "$PLAY_TIMEOUT" ]; do
+    sleep 2
+    still=()
+    for n in "${missing[@]}"; do
+      tail -n +"$((from + 1))" "$OUT/app.log" | grep -qF "[$n] First video frame rendered" || still+=("$n")
+    done
+    missing=("${still[@]+"${still[@]}"}")
+  done
+  xcrun simctl io "$DEV" screenshot "$OUT/launch-$round.png" >/dev/null 2>&1 || true
+  if [ ${#missing[@]} -eq 0 ]; then
+    log "launch $round: all ${#NAMES[@]} tiles playing after $(( $(date +%s) - t0 ))s (grid: $STREAMS)"
+  else
+    log "::error::launch $round: ${missing[*]} never reached playing within ${PLAY_TIMEOUT}s (grid: $STREAMS)"
+    FAILED=1
+  fi
+done
+xcrun simctl terminate "$DEV" "$BUNDLE" 2>/dev/null || true
+
+# ---- 2. The same through XCUITest (FirstLaunchTests), Apple Silicon only ----
+STATUS=0
+if [ "$(uname -m)" = arm64 ]; then
+  TEST_RUNNER_TILECAM_TEST_SERVER="$SERVER" \
+  TEST_RUNNER_TILECAM_FIRST_LAUNCH_STREAMS="$STREAMS" \
+  xcodebuild test-without-building -project TileCam.xcodeproj -scheme TileCam \
+    -destination "id=$DEV" -derivedDataPath "$DD" \
+    -only-testing:TileCamUITests/FirstLaunchTests \
+    -resultBundlePath "$OUT/first-launch.xcresult" "${SIGN[@]}" > "$OUT/test.log" 2>&1
+  STATUS=$?
+  grep -E "Test Case|error:|never reached|TEST (SUCCEEDED|FAILED)" "$OUT/test.log" | tail -30
+  mkdir -p "$OUT/attachments"
+  xcrun xcresulttool export attachments --path "$OUT/first-launch.xcresult" \
+    --output-path "$OUT/attachments" >/dev/null 2>&1 || log "attachment export failed"
+else
+  log "Intel runner: UI test skipped (screen reads time out with several live tiles)"
+fi
 kill "$LOGPID" 2>/dev/null || true
-grep -E "Test Case|error:|never reached|TEST (SUCCEEDED|FAILED)" "$OUT/test.log" | tail -30
-mkdir -p "$OUT/attachments"
-xcrun xcresulttool export attachments --path "$OUT/first-launch.xcresult" \
-  --output-path "$OUT/attachments" >/dev/null 2>&1 || log "attachment export failed"
 log "app log: $(wc -l < "$OUT/app.log") lines"
+[ "$FAILED" = 0 ] && [ "$STATUS" = 0 ]; STATUS=$?
 exit $STATUS

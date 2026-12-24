@@ -138,6 +138,7 @@ final class WebRTCClient: NSObject, ObservableObject {
             // the peer connection's own stats that no frames are decoding.
             if await self.isDecodingVideo() {
                 guard !Task.isCancelled else { return }
+                log.info("[\(self.streamName)] Watchdog: frames are decoding, marking ready")
                 self.markVideoReady()
                 return
             }

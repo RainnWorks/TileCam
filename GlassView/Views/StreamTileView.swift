@@ -105,11 +105,13 @@ struct StreamTileView: View {
         .onChange(of: appState.mutedStreamNames) { _, _ in syncAudioState() }
         .onChange(of: client.audioTrack) { _, _ in syncAudioState() }
         .task {
+            log.info("[\(stream.name, privacy: .public)] tile task start client=\(ObjectIdentifier(client).hashValue)")
             appState.activeClients[stream.name] = client
             appState.activeTransforms[stream.name] = transform
             await client.connect()
         }
         .onDisappear {
+            log.info("[\(stream.name, privacy: .public)] tile disappear client=\(ObjectIdentifier(client).hashValue)")
             appState.activeClients.removeValue(forKey: stream.name)
             appState.activeTransforms.removeValue(forKey: stream.name)
             appState.activeContentSizes.removeValue(forKey: stream.name)
@@ -709,6 +711,7 @@ struct WebRTCVideoView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
+        log.info("video view created")
         view.videoContentMode = .scaleAspectFit
         view.clipsToBounds = true
         view.delegate = context.coordinator
@@ -747,6 +750,7 @@ struct WebRTCVideoView: UIViewRepresentable {
 
         func videoView(_ videoView: RTCVideoRenderer, didChangeVideoSize size: CGSize) {
             // didChangeVideoSize fires when actual decoded frames arrive.
+            log.info("video view size \(Int(size.width))x\(Int(size.height)) reported=\(self.didReportFrame)")
             guard !didReportFrame, size.width > 0, size.height > 0 else { return }
             didReportFrame = true
             let callback = onFirstFrame
