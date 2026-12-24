@@ -112,7 +112,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     }
 
     /// Launches at 1x, measures each tile and returns the zoom and pan that make it
-    /// fill (times `extraZoom`, centred on `focus`, a point in the tile from 0 to 1).
+    /// fill (times `extraZoom`, centred on `focus`, a point in the video from 0 to 1).
     private func measureFill(
         streams: [String],
         focus: [String: (x: CGFloat, y: CGFloat)] = [:],
@@ -133,7 +133,11 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             let va = videoAspect(name)
             let fill = (r < va ? va / r : r / va) * 1.02
             let z = fill * (extraZoom[name] ?? 1)
-            let fx = focus[name]?.x ?? 0.5, fy = focus[name]?.y ?? 0.5
+            // Focus is a point in the video; aspect fit puts the video in a band of
+            // the tile, so move it into tile coordinates.
+            var fx = focus[name]?.x ?? 0.5, fy = focus[name]?.y ?? 0.5
+            if r < va { fy = 0.5 + (fy - 0.5) * (f.width / va) / f.height }
+            else { fx = 0.5 + (fx - 0.5) * (f.height * va) / f.width }
             // Scale anchors at the top left: content point p shows at p*z + t.
             var tx = f.width / 2 - fx * f.width * z
             var ty = f.height / 2 - fy * f.height * z
@@ -152,10 +156,10 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         return "<" + data.map { String(format: "%02x", $0) }.joined() + ">"
     }
 
-    /// Where each clip's subject sits, as a point in the tile (0 to 1).
+    /// Where each clip's subject sits, as a point in the video (0 to 1).
     private var subject: [String: (x: CGFloat, y: CGFloat)] = [
-        "garden": (0.5, 0.5), "porch": (0.5, 0.5), "rabbits": (0.5, 0.5),
-        "driveway": (0.5, 0.5), "barn": (0.5, 0.5), "night_street": (0.5, 0.5),
+        "garden": (0.48, 0.50), "porch": (0.45, 0.50), "rabbits": (0.66, 0.42),
+        "driveway": (0.32, 0.55), "barn": (0.52, 0.62), "night_street": (0.55, 0.62),
     ]
 
     private func label(_ name: String) -> String {
@@ -234,7 +238,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
 
     func testScreens() {
         // 1. The grid: six cameras, each zoomed to fill its tile.
-        var app = launchFilled(streams: cameras)
+        var app = launchFilled(streams: cameras, focus: subject)
         Thread.sleep(forTimeInterval: 4)
         snap("01-grid-chrome")
         chrome(app, false, tapOn: cameras[0])
@@ -273,7 +277,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         app.terminate()
 
         // 3. Motion view, every mode, on a four-camera grid.
-        app = launchFilled(streams: four)
+        app = launchFilled(streams: four, focus: subject)
         Thread.sleep(forTimeInterval: 2)
         for mode in ["breathing", "flow", "heatmap"] {
             // Each tap moves on one mode: off, Breathing, Motion Flow, Heat Map.
@@ -287,8 +291,17 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         }
         app.terminate()
 
+        // 3b. Live audio: the porch and garden clips have sound. The waveform on each
+        // tile shows the level; long press mutes one.
+        app = launchFilled(streams: four, focus: subject)
+        Thread.sleep(forTimeInterval: 4)
+        chrome(app, false, tapOn: four[0])
+        Thread.sleep(forTimeInterval: 1.5)
+        snap("06-audio")
+        app.terminate()
+
         // 4. Picture in Picture: leave the app with four cameras playing.
-        app = launchFilled(streams: four)
+        app = launchFilled(streams: four, focus: subject)
         Thread.sleep(forTimeInterval: 3)
         XCUIDevice.shared.press(.home)
         Thread.sleep(forTimeInterval: 5)
@@ -298,7 +311,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         app.terminate()
 
         // 5. Two cameras (a spare layout for the story).
-        app = launchFilled(streams: two)
+        app = launchFilled(streams: two, focus: subject)
         Thread.sleep(forTimeInterval: 3)
         chrome(app, false, tapOn: two[0])
         Thread.sleep(forTimeInterval: 1)
@@ -306,7 +319,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         app.terminate()
 
         // 6-8. Panels over the filled six-camera grid.
-        app = launchFilled(streams: cameras)
+        app = launchFilled(streams: cameras, focus: subject)
         Thread.sleep(forTimeInterval: 2)
         let settings = app.buttons["Settings"]
         chrome(app, true, tapOn: cameras[0])
@@ -352,7 +365,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         // Measure the six-camera grid (this also warms the server, so tiles connect
         // quickly on camera). Every tile starts filled except `pinchCam`, which the
         // preview pinches from fit to fill for real.
-        let states = measureFill(streams: cameras, unzoomed: [pinchCam])
+        let states = measureFill(streams: cameras, focus: subject, unzoomed: [pinchCam])
         let app = launch(streams: [], extra: ["-streamViewStates", statesArg(states)])
         orient()
         let firstToken = app.buttons[label(cameras[0])]
