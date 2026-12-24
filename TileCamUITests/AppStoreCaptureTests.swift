@@ -117,15 +117,23 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     private func unstick(_ app: XCUIApplication, _ names: [String]) {
         for name in names where !tile(app, name).exists {
             print("unsticking \(name)")
+            chrome(app, true, tapOn: names.first { $0 != name } ?? name)
+            // Looking up an element takes seconds while tiles play, long enough for
+            // the name bar to hide again. Read the position once, then tap there.
             let token = app.buttons[label(name)]
-            for _ in 0..<2 {
-                chrome(app, true, tapOn: names.first { $0 != name } ?? name)
-                if token.waitForExistence(timeout: 5) { token.tap() }
-                Thread.sleep(forTimeInterval: 1.2)
-            }
+            guard token.waitForExistence(timeout: 5) else { continue }
+            let at = CGPoint(x: token.frame.midX, y: token.frame.midY)
+            tapPoint(app, at)                       // remove (keeps the bar up)
+            Thread.sleep(forTimeInterval: 1.5)
+            tapPoint(app, at)                       // add back
             _ = tile(app, name).waitForExistence(timeout: 25)
         }
         chrome(app, false, tapOn: names.first ?? "")
+    }
+
+    /// Taps a screen point without looking up an element.
+    private func tapPoint(_ app: XCUIApplication, _ p: CGPoint) {
+        app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: p.x, dy: p.y)).tap()
     }
 
     /// Launches at 1x, measures each tile and returns the zoom and pan that make it
@@ -383,21 +391,27 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         // camera: add the last clip, let it connect, remove it.
         let warm = app.buttons[label(cameras.last!)]
         if warm.waitForExistence(timeout: 5) {
-            warm.tap()
+            let at = CGPoint(x: warm.frame.midX, y: warm.frame.midY)
+            tapPoint(app, at)
             _ = tile(app, cameras.last!).waitForExistence(timeout: 30)
             chrome(app, true, tapOn: cameras.last!)
-            warm.tap()
+            tapPoint(app, at)
         }
         Thread.sleep(forTimeInterval: 2.5)
 
-        // Beat 1: tap names, tiles fill the grid one by one.
-        mark("grid-start")
+        // Beat 1: tap names, tiles fill the grid one by one. Read where each name
+        // sits while the app is idle, then tap by position at an even pace.
+        var spots: [CGPoint] = []
         for name in cameras {
             let token = app.buttons[label(name)]
             if token.waitForExistence(timeout: 5) {
-                token.tap()
-                Thread.sleep(forTimeInterval: 0.7)
+                spots.append(CGPoint(x: token.frame.midX, y: token.frame.midY))
             }
+        }
+        mark("grid-start")
+        for p in spots {
+            tapPoint(app, p)
+            Thread.sleep(forTimeInterval: 0.7)
         }
         if !waitPlaying(app, cameras, first: 20) { unstick(app, cameras) }
         mark("grid-full")
