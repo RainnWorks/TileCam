@@ -46,7 +46,11 @@ jobs:
           xcrun simctl list runtimes
 
       - name: Install xcodegen
-        run: brew install xcodegen
+        # The release zip, not Homebrew: brew update takes 10+ minutes on Intel runners.
+        run: |
+          curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Generate project
         run: xcodegen generate

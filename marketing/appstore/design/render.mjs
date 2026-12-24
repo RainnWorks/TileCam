@@ -17,7 +17,8 @@ for (const j of jobs) {
   await page.setViewport({ width: j.w, height: j.h, deviceScaleFactor: 1 });
   await page.goto('file://' + path.join(dir, j.html), { waitUntil: 'networkidle0' });
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: path.join(dir, j.png), clip: { x: 0, y: 0, width: j.w, height: j.h } });
+  await page.screenshot({ path: path.join(dir, j.png), omitBackground: !!j.transparent,
+    clip: { x: 0, y: 0, width: j.w, height: j.h } });
   console.log('rendered', j.png);
 }
 await browser.close();
