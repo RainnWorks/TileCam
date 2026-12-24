@@ -34,10 +34,10 @@ jobs:
         run: |
           targets="${{ inputs.targets }}"
           [ -n "$targets" ] || targets="$(tr '\n' ' ' < marketing/appstore/capture/targets.txt)"
-          # Apple Silicon only: the Intel simulator records 1-2 frames a second with
-          # six live tiles. iPhone and iPad need macos-26: on the slower macos-15
-          # machines UI lookups time out with six 1080p tiles playing. The Watch job
-          # plays one tile at a time, so it takes macos-15, which is easier to get.
+          # iPhone and iPad need macos-26: the Intel simulator records 1-2 frames a
+          # second with six live tiles, and on macos-15 UI lookups time out. The Watch
+          # job only takes still screenshots of the demo feed, so Intel is enough,
+          # and Intel runners are the easiest to get.
           python3 - "$targets" >> "$GITHUB_OUTPUT" <<'EOF'
           import json, sys
           runner = {"iphone": "macos-26", "ipad": "macos-26", "watch": "macos-15-intel"}
