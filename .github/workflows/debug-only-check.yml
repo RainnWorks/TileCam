@@ -53,10 +53,9 @@ jobs:
       - name: Demo feed is in Debug, not in Release
         run: |
           set -euo pipefail
-          # The demo host (a long string literal, so it sits in the binary's
-          # string table) and two function names from DemoFeed.swift. Short Swift
-          # strings like the launch argument are stored inline, so they are not
-          # greppable; the host and the symbols are.
+          # The demo host (a long string literal, found by strings) and two
+          # function names from DemoFeed.swift (found by nm). Short Swift strings
+          # like the launch argument are stored inline, so they are not greppable.
           markers="tilecam-demo.thenairn.com startDemoFeed demoSubscribe"
           check() { # config, expect (yes|no)
             app=$(find "dd-$1/Build/Products" -maxdepth 2 -name 'TileCam.app' -type d | head -n 1)
@@ -66,7 +65,7 @@ jobs:
             dump="strings-$1.txt"; : > "$dump"
             # Every Mach-O file in the Watch app (Debug splits code into a .debug.dylib).
             while IFS= read -r f; do
-              case "$(file -b "$f")" in *Mach-O*) echo "  $f"; strings -a "$f" >> "$dump" ;; esac
+              case "$(file -b "$f")" in *Mach-O*) echo "  $f"; strings -a "$f" >> "$dump"; nm -a "$f" >> "$dump" 2>/dev/null || true ;; esac
             done < <(find "$watch" -type f)
             for m in $markers; do
               if grep -qF "$m" "$dump"; then found=yes; else found=no; fi
