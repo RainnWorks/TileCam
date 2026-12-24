@@ -409,16 +409,21 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         // Beat 2: a real pinch takes one tile from fit to fill, then another tile
         // zooms in closer.
         mark("zoom-start")
+        // Marks go right after each gesture: finding the element can take seconds
+        // when six tiles are playing, the gesture itself about one.
         if tile(app, pinchCam).exists { tile(app, pinchCam).pinch(withScale: 2.4, velocity: 1.0) }
+        mark("pinch1")
         Thread.sleep(forTimeInterval: 2.4)
         if tile(app, closerCam).exists { tile(app, closerCam).pinch(withScale: 2.4, velocity: 1.0) }
+        mark("pinch2")
         Thread.sleep(forTimeInterval: 2.6)
         mark("zoom-end")
 
         // Beat 3: motion view, through every mode.
         mark("motion-start")
-        for _ in 0..<3 {
+        for i in 1...3 {
             cycleMotion(app, motionCam, times: 1)
+            mark("motion\(i)")
             Thread.sleep(forTimeInterval: 2.6)
         }
         cycleMotion(app, motionCam, times: 1)   // back to off
@@ -426,13 +431,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         chrome(app, false, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 1)
 
-        // Beat 4: go home, the whole grid floats in Picture in Picture.
-        mark("pip-start")
-        XCUIDevice.shared.press(.home)
-        Thread.sleep(forTimeInterval: 5)
-        mark("pip-end")
-        app.activate()
-        Thread.sleep(forTimeInterval: 2.5)
+        // Picture in Picture does not start in the simulator, so the preview ends on
+        // the calm grid instead.
+        Thread.sleep(forTimeInterval: 3)
         mark("end")
         Thread.sleep(forTimeInterval: 1)
         app.terminate()

@@ -1,5 +1,5 @@
 {
-  "_note": "Story for the App Store screenshots. 'raw' names refer to files in marketing/appstore/raw/<device>/. Layouts are in build.py.",
+  "_note": "Story for the App Store screenshots. 'raw' names refer to files in marketing/appstore/raw/<device>/. Layouts are in build.py. Picture in Picture is not shown: it does not start in the simulator.",
   "iphone": [
     {
       "id": "01-grid",
@@ -29,13 +29,13 @@
       "sub": "Breathing, Motion Flow and Heat Map, right on the video."
     },
     {
-      "id": "04-pip",
+      "id": "04-audio",
       "layout": "device",
-      "raw": "04-pip-home.png",
+      "raw": "06-audio.png",
       "accent": "#34c759",
-      "kicker": "Picture in Picture",
-      "headline": "Keep watching<br>from any app.",
-      "sub": "The whole grid floats in a corner, every camera still live."
+      "kicker": "Live audio",
+      "headline": "Hear every<br>room.",
+      "sub": "Listen to any camera. Long press a tile to mute it."
     },
     {
       "id": "05-watch",
@@ -48,17 +48,7 @@
       "sub": "Send any camera to Apple Watch for a live, zoomable look."
     },
     {
-      "id": "06-audio",
-      "layout": "device",
-      "raw": "06-audio.png",
-      "accent": "#34c759",
-      "optional": true,
-      "kicker": "Live audio",
-      "headline": "Hear every<br>room.",
-      "sub": "Listen to any camera. Long press a tile to mute it."
-    },
-    {
-      "id": "07-private",
+      "id": "06-private",
       "layout": "private",
       "raw": "01-grid-clean.png",
       "accent": "#34c759",
@@ -67,7 +57,7 @@
       "sub": "Video goes from your own go2rtc to your screen. No cloud, no account."
     },
     {
-      "id": "08-setup",
+      "id": "07-setup",
       "layout": "device",
       "raw": "08-setup-found.png",
       "accent": "#34c759",
@@ -105,13 +95,13 @@
       "sub": "Breathing makes small movements larger. Motion Flow and Heat Map show where things move."
     },
     {
-      "id": "04-pip",
+      "id": "04-audio",
       "layout": "device",
-      "raw": "04-pip-home.png",
+      "raw": "06-audio.png",
       "accent": "#34c759",
-      "kicker": "Picture in Picture",
-      "headline": "Keep watching from any app.",
-      "sub": "The whole grid floats in a corner, every camera still live."
+      "kicker": "Live audio",
+      "headline": "Hear every room.",
+      "sub": "Listen to any camera with a microphone. Long press a tile to mute it."
     },
     {
       "id": "05-night",
@@ -123,17 +113,7 @@
       "sub": "Keep Screen Awake for a spare iPad on a stand. Dim Video for night viewing."
     },
     {
-      "id": "06-audio",
-      "layout": "device",
-      "raw": "06-audio.png",
-      "accent": "#34c759",
-      "optional": true,
-      "kicker": "Live audio",
-      "headline": "Hear every room.",
-      "sub": "Listen to any camera with a microphone. Long press a tile to mute it."
-    },
-    {
-      "id": "07-private",
+      "id": "06-private",
       "layout": "private",
       "raw": "01-grid-clean.png",
       "accent": "#34c759",
@@ -142,7 +122,7 @@
       "sub": "Video goes straight from your own go2rtc to your screen. No cloud, no account, no tracking."
     },
     {
-      "id": "08-setup",
+      "id": "07-setup",
       "layout": "device",
       "raw": "08-setup-found.png",
       "accent": "#34c759",

@@ -19,17 +19,22 @@ import json, os, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 SIZE = {"iphone": (886, 1920), "ipad": (1600, 1200)}
 XF = 0.35          # crossfade between beats, seconds
-POSTER_AT = 5.0    # App Store Connect's default poster time; the full grid is on screen
+POSTER_AT = 7.0    # set as the poster time on upload: the full, calm grid
 
-# (caption, start mark, offset, end mark, offset, max length). Offsets in seconds.
+# Beats: (caption, [cuts]). Each cut is (start mark, offset, end mark, offset, max
+# length), offsets in seconds. The test marks right after each gesture, because
+# finding an element can take seconds while six tiles play. A beat's caption fades
+# in on its first cut and out on its last.
 BEATS = [
-    ("Every camera. One calm grid.", "grid-start", -0.2, "grid-clean", 2.6, 8.5),
-    ("Pinch to frame any camera.",   "zoom-start", 0.0, "zoom-end", 0.0, 5.2),
-    ("See the smallest movement.",   "motion-start", 0.2, "motion-end", -0.4, 7.5),
-    ("Keep watching from any app.",  "pip-start", 0.0, "pip-end", 0.0, 5.0),
-    (None,                           "end", -2.4, "end", 0.4, 3.0),
+    ("Every camera. One calm grid.", [("grid-start", -0.2, "grid-full", 0.6, 6.5),
+                                      ("grid-clean", -0.3, "grid-clean", 2.4, 2.7)]),
+    ("Pinch to frame any camera.",   [("pinch1", -2.4, "pinch1", 1.6, 4.0),
+                                      ("pinch2", -2.0, "pinch2", 1.8, 3.8)]),
+    ("See the smallest movement.",   [("motion1", -0.4, "motion1", 2.2, 2.6),
+                                      ("motion2", -0.3, "motion2", 2.2, 2.5),
+                                      ("motion3", -0.3, "motion3", 2.4, 2.7)]),
+    (None,                           [("end", -2.8, "end", 0.0, 2.8)]),
 ]
-
 
 def sh(cmd):
     print("+", " ".join(cmd) if isinstance(cmd, list) else cmd)
@@ -78,31 +83,35 @@ def main(device, cap, out):
 
     caps_dir = os.path.join(out, "captions")
     segs = []
-    for i, (caption, a, ao, b, bo, maxlen) in enumerate(BEATS):
-        if a not in marks or b not in marks:
-            print("skip beat", i, "missing marks"); continue
-        start = max(0, marks[a] + ao)
-        end = min(dur, marks[b] + bo, start + maxlen)
-        if end - start < 1.0:
-            continue
-        seg = os.path.join(out, f"seg{i}.mp4")
-        length = end - start
-        cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", raw]
-        png = os.path.join(caps_dir, f"{device}-cap{i}.png")
-        if caption and os.path.exists(png):
-            fo = max(0.5, length - 0.6)
-            cmd += ["-loop", "1", "-t", f"{length:.3f}", "-i", png, "-filter_complex",
-                    f"[0:v]{fit}[v];[1:v]format=rgba,fade=in:st=0.25:d=0.35:alpha=1,"
-                    f"fade=out:st={fo:.2f}:d=0.35:alpha=1[c];[v][c]overlay=0:0:format=auto,format=yuv420p[o]",
-                    "-map", "[o]"]
-        else:
-            cmd += ["-vf", fit]
-        cmd += ["-an", "-c:v", "libx264", "-preset", "slow", "-crf", "14", seg]
-        sh(cmd)
-        real = probe(seg)[2]
-        if real < 1.0:
-            print("skip beat", i, "too short after cut"); os.remove(seg); continue
-        segs.append((seg, real))
+    for bi, (caption, cuts) in enumerate(BEATS):
+        for ci, (a, ao, b, bo, maxlen) in enumerate(cuts):
+            if a not in marks or b not in marks:
+                print("skip cut", bi, ci, "missing marks"); continue
+            start = max(0, marks[a] + ao)
+            end = min(dur, marks[b] + bo, start + maxlen)
+            if end - start < 1.0:
+                continue
+            seg = os.path.join(out, f"seg{bi}-{ci}.mp4")
+            length = end - start
+            cmd = ["ffmpeg", "-y", "-v", "error", "-ss", f"{start:.3f}", "-t", f"{length:.3f}", "-i", raw]
+            png = os.path.join(caps_dir, f"{device}-cap{bi}.png")
+            if caption and os.path.exists(png):
+                fades = ["format=rgba"]
+                if ci == 0:
+                    fades.append("fade=in:st=0.25:d=0.35:alpha=1")
+                if ci == len(cuts) - 1:
+                    fades.append(f"fade=out:st={max(0.5, length - 0.6):.2f}:d=0.35:alpha=1")
+                cmd += ["-loop", "1", "-t", f"{length:.3f}", "-i", png, "-filter_complex",
+                        f"[0:v]{fit}[v];[1:v]{','.join(fades)}[c];[v][c]overlay=0:0:format=auto,format=yuv420p[o]",
+                        "-map", "[o]"]
+            else:
+                cmd += ["-vf", fit]
+            cmd += ["-an", "-c:v", "libx264", "-preset", "slow", "-crf", "14", seg]
+            sh(cmd)
+            real = probe(seg)[2]
+            if real < 1.0:
+                print("skip cut", bi, ci, "too short"); os.remove(seg); continue
+            segs.append((seg, real))
 
     # Join the beats with short crossfades.
     inputs, filt, last, offset = [], [], "0:v", 0.0
