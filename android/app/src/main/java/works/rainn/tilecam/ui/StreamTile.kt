@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -57,7 +56,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -72,6 +73,7 @@ import org.webrtc.PeerConnection.IceConnectionState
 import works.rainn.tilecam.data.Settings
 import works.rainn.tilecam.data.StreamViewState
 import works.rainn.tilecam.data.ViewTransform
+import works.rainn.tilecam.data.coverSize
 import works.rainn.tilecam.data.displayName
 import works.rainn.tilecam.rtc.VideoTextureView
 import works.rainn.tilecam.rtc.WebRtcClient
@@ -195,7 +197,8 @@ fun StreamTile(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            val videoModifier = if (videoAspect > 0f) Modifier.aspectRatio(videoAspect) else Modifier.fillMaxSize()
+            // Crop to fill: no black bars. Pinch to zoom starts from this framing.
+            val videoModifier = Modifier.fillToCrop(videoAspect)
             AndroidView(
                 factory = { ctx ->
                     VideoTextureView(ctx).also { v ->
@@ -382,4 +385,17 @@ private fun StateDot(state: IceConnectionState) {
         else -> Color.White.copy(alpha = 0.4f)
     }
     Box(Modifier.size(7.dp).background(color, CircleShape))
+}
+
+/** Lays the video out larger than the tile, centred, so it covers the tile; the tile clips the rest. */
+private fun Modifier.fillToCrop(aspect: Float): Modifier = layout { measurable, constraints ->
+    if (!constraints.hasBoundedWidth || !constraints.hasBoundedHeight) {
+        val p = measurable.measure(constraints)
+        return@layout layout(p.width, p.height) { p.place(0, 0) }
+    }
+    val w = constraints.maxWidth
+    val h = constraints.maxHeight
+    val (cw, ch) = coverSize(w, h, aspect)
+    val p = measurable.measure(Constraints.fixed(cw, ch))
+    layout(w, h) { p.place((w - cw) / 2, (h - ch) / 2) }
 }

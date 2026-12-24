@@ -46,6 +46,19 @@ fun tileLayout(count: Int, isLandscape: Boolean): TileLayout {
     return TileLayout(columns, rows)
 }
 
+/**
+ * The size that fills a [boxW] x [boxH] tile edge to edge with video of [aspect] (width / height),
+ * keeping its shape: the overflow on one side is cropped. Unknown aspect fills the box.
+ */
+fun coverSize(boxW: Int, boxH: Int, aspect: Float): Pair<Int, Int> {
+    if (aspect <= 0f || boxW <= 0 || boxH <= 0) return boxW to boxH
+    return if (boxW.toFloat() / boxH > aspect) {
+        boxW to kotlin.math.ceil(boxW / aspect).toInt()
+    } else {
+        kotlin.math.ceil(boxH * aspect).toInt() to boxH
+    }
+}
+
 /** Exponential backoff: 1s, 2s, 4s, ... capped. [attempt] starts at 1. */
 fun backoffSeconds(attempt: Int, base: Double = 1.0, cap: Double = 30.0): Double =
     min(base * 2.0.pow(attempt - 1), cap)
