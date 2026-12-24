@@ -438,15 +438,17 @@ struct CameraSnapshotView: View {
         DragGesture()
             .onChanged { value in
                 guard zoom > 1.0 else { return }
+                // The snapshot is drawn scaledToFill, so the image is the larger
+                // of the two fits; pan by its real on-screen size.
                 let viewAspect = size.width / size.height
                 let displayW: CGFloat
                 let displayH: CGFloat
                 if sourceAspect > viewAspect {
-                    displayW = size.width
-                    displayH = size.width / sourceAspect
-                } else {
                     displayH = size.height
                     displayW = size.height * sourceAspect
+                } else {
+                    displayW = size.width
+                    displayH = size.width / sourceAspect
                 }
 
                 let dx = -value.translation.width / (displayW * zoom)

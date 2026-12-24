@@ -709,7 +709,10 @@ struct WebRTCVideoView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
-        view.videoContentMode = .scaleAspectFit
+        // Fill the tile edge to edge (no black bars); cameras that don't match the
+        // tile's shape are cropped at the edges. Pinch zoom and saved zoom work in
+        // tile coordinates, so they apply on top of this unchanged.
+        view.videoContentMode = .scaleAspectFill
         view.clipsToBounds = true
         view.delegate = context.coordinator
         videoTrack.add(view)

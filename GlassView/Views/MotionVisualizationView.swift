@@ -46,7 +46,10 @@ final class MotionRenderView: UIView {
         super.init(frame: frame)
         backgroundColor = .clear
         isUserInteractionEnabled = false
-        imageView.contentMode = .scaleAspectFit
+        // Must match the video tile (aspect fill) so the overlay lines up with it.
+        imageView.contentMode = .scaleAspectFill
+        imageView.clipsToBounds = true
+        clipsToBounds = true
         imageView.autoresizingMask = [.flexibleWidth, .flexibleHeight]
         addSubview(imageView)
     }
