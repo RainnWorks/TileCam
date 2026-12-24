@@ -42,7 +42,7 @@ jobs:
           set -euo pipefail
           for config in Debug Release; do
             xcodebuild build -project TileCam.xcodeproj -scheme TileCam \
-              -configuration "$config" -sdk iphonesimulator \
+              -configuration "$config" \
               -destination "generic/platform=iOS Simulator" \
               -derivedDataPath "dd-$config" \
               CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
