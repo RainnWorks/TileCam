@@ -1,0 +1,1 @@
+Every camera you own, live in one calm grid. Pinch to zoom, spot motion, keep the whole grid floating in Picture in Picture. Runs on your own go2rtc server. No cloud.

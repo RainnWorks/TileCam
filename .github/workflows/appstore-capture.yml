@@ -1,0 +1,61 @@
+name: App Store capture
+
+# Records raw App Store screenshots and app preview footage from the real app in
+# the simulator, against the public demo go2rtc server. The raw frames are then
+# composed into marketing images in marketing/appstore/ (see its README).
+# No signing, no secrets, no upload to App Store Connect.
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner image"
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15-intel]
+  push:
+    paths:
+      - ".github/workflows/appstore-capture.yml"
+      - "marketing/appstore/capture/**"
+      - "TileCamUITests/AppStoreCaptureTests.swift"
+
+concurrency:
+  group: appstore-capture-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  capture:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [iphone, ipad, watch]
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode with the iOS simulator SDK
+        run: |
+          set -euo pipefail
+          for xc in $(ls -d /Applications/Xcode*.app | sort -Vr); do
+            if DEVELOPER_DIR="$xc/Contents/Developer" xcodebuild -showsdks 2>/dev/null | grep -qi iphonesimulator; then
+              sudo xcode-select -s "$xc/Contents/Developer"; break
+            fi
+          done
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Install xcodegen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Capture
+        run: bash marketing/appstore/capture/capture.sh ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-${{ matrix.target }}
+          path: build/capture/${{ matrix.target }}
+          retention-days: 14
