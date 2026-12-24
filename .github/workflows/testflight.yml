@@ -4,6 +4,14 @@ name: TestFlight
 # Trigger manually, or automatically on a v* tag.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner image. macos-15-intel is the fallback when Apple Silicon runners are short of capacity."
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15-intel
   push:
     tags:
       - "v*"
@@ -14,7 +22,7 @@ concurrency:
 
 jobs:
   testflight:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -24,7 +32,7 @@ jobs:
       #     shape shorthand) behind `#available(iOS 26, *)`, so it needs the
       #     iOS 26 SDK (Xcode 26+) to COMPILE — older Xcodes fail with
       #     "cannot infer contextual base in reference to member 'circle'".
-      #  2. On the macos-15 image some Xcodes ship WITHOUT the iOS device
+      #  2. On some runner images some Xcodes ship WITHOUT the iOS device
       #     platform, so `xcodebuild -destination generic/platform=iOS` (what
       #     gym archives with) fails with "iOS … is not installed".
       # So: scan every installed Xcode, newest first, and select the newest one
