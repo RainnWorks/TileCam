@@ -8,7 +8,7 @@
       "accent": "#34c759",
       "kicker": "Tile them all",
       "headline": "Every camera.<br>One calm grid.",
-      "sub": "All your cameras live at once, with nothing in the way."
+      "sub": "All your cameras live at once, each one framed to fill its tile."
     },
     {
       "id": "02-zoom",
@@ -16,8 +16,8 @@
       "raw": "02-single-zoom.png",
       "accent": "#34c759",
       "kicker": "Zoom and pan",
-      "headline": "Pinch in on<br>anything.",
-      "sub": "Read a label or check the cot. TileCam remembers each view."
+      "headline": "Frame every<br>camera your way.",
+      "sub": "Pinch to fill a tile or look closer. TileCam keeps each view."
     },
     {
       "id": "03-motion",
@@ -92,8 +92,8 @@
       "raw": "02-zoom-grid.png",
       "accent": "#34c759",
       "kicker": "Zoom and pan",
-      "headline": "Pinch in on anything.",
-      "sub": "Read a label or check the cot. TileCam remembers where you left each camera."
+      "headline": "Frame every camera your way.",
+      "sub": "Pinch to fill a tile or look closer. TileCam keeps each view, even in Picture in Picture."
     },
     {
       "id": "03-motion",

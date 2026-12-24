@@ -24,7 +24,7 @@ POSTER_AT = 5.0    # App Store Connect's default poster time; the full grid is o
 # (caption, start mark, offset, end mark, offset, max length). Offsets in seconds.
 BEATS = [
     ("Every camera. One calm grid.", "grid-start", -0.2, "grid-clean", 2.6, 8.5),
-    ("Pinch in on anything.",        "zoom-start", 0.0, "zoom-end", 0.0, 5.2),
+    ("Pinch to frame any camera.",   "zoom-start", 0.0, "zoom-end", 0.0, 5.2),
     ("See the smallest movement.",   "motion-start", 0.2, "motion-end", -0.4, 7.5),
     ("Keep watching from any app.",  "pip-start", 0.0, "pip-end", 0.0, 5.0),
     (None,                           "end", -2.4, "end", 0.4, 3.0),

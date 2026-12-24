@@ -53,17 +53,23 @@ The first lines show before "more". Everything else is the same for both.
 - **B:** `Turn your go2rtc server into one live grid of every camera you own.`
 
 Second paragraph, both options: `TileCam connects to your own go2rtc server and shows all
-your cameras at once. No cloud, no account, no subscription. Video goes straight from your
-server to your screen.`
+your cameras at once. Pinch any tile to frame it your way. No cloud, no account, no
+subscription: video goes straight from your server to your screen.`
 
-Full description: [`copy/description.txt`](copy/description.txt) (2,986 of 4,000).
+Full description: [`copy/description.txt`](copy/description.txt) (3,123 of 4,000).
 Sections follow the rainn.works/tilecam feature list: grid, zoom, motion view, Picture in
 Picture, audio, Watch, any camera, privacy, long watching, setup, pricing, requirements.
 
-## Promotional text (170 max), 166 chars
+**Zoom is the second thing we say, everywhere.** Tiles play the whole picture (aspect fit),
+so a pinch is how you fill a tile or look closer, and TileCam keeps that framing per camera,
+including in Picture in Picture and when you send a camera to the Watch. The copy, the
+second screenshot and the second preview beat all sell that; every screenshot shows tiles
+zoomed to fill, as a user gets by pinching.
 
-> Every camera you own, live in one calm grid. Pinch to zoom, spot motion, keep the whole
-> grid floating in Picture in Picture. Runs on your own go2rtc server. No cloud.
+## Promotional text (170 max), 165 chars
+
+> Every camera you own, live in one calm grid. Pinch any tile to zoom in and TileCam keeps
+> your framing, even in Picture in Picture. Runs on your own go2rtc. No cloud.
 
 Promotional text can change any time without a new build, so it is the place for news later.
 

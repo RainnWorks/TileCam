@@ -45,10 +45,23 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         return app
     }
 
-    /// The demo clips are 16:9. The app plays each tile with aspect fit, so a tile
-    /// that is not 16:9 shows bars until you pinch in. These shots show each tile
-    /// zoomed just enough to fill, as a user gets by pinching.
-    private static let videoAspect: CGFloat = 16.0 / 9.0
+    /// The app plays each tile with aspect fit, so a tile whose shape differs from
+    /// its video shows bars until you pinch in. These shots show each tile zoomed
+    /// just enough to fill, as a user gets by pinching. The video's shape comes from
+    /// a go2rtc snapshot of the stream (16:9 if that fails).
+    private func videoAspect(_ name: String) -> CGFloat {
+        if let cached = aspects[name] { return cached }
+        var aspect: CGFloat = 16.0 / 9.0
+        let base = env["TILECAM_TEST_SERVER"] ?? Self.demoServer
+        if let url = URL(string: "\(base)/api/frame.jpeg?src=\(name)"),
+           let data = try? Data(contentsOf: url),
+           let image = UIImage(data: data), image.size.height > 0 {
+            aspect = image.size.width / image.size.height
+        }
+        aspects[name] = aspect
+        return aspect
+    }
+    private var aspects: [String: CGFloat] = [:]
 
     /// Launches with every tile zoomed to fill (plus `extraZoom` on top, centred on
     /// `focus`), except the names in `unzoomed`. The app saves a pinch as
@@ -85,7 +98,8 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             let f = tile(app, name).frame
             guard f.width > 0, f.height > 0 else { continue }
             let r = f.width / f.height
-            let fill = (r < Self.videoAspect ? Self.videoAspect / r : r / Self.videoAspect) * 1.02
+            let va = videoAspect(name)
+            let fill = (r < va ? va / r : r / va) * 1.02
             let z = fill * (extraZoom[name] ?? 1)
             let fx = focus[name]?.x ?? 0.5, fy = focus[name]?.y ?? 0.5
             // Scale anchors at the top left: content point p shows at p*z + t.

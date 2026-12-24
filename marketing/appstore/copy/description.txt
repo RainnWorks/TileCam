@@ -1,12 +1,12 @@
 Every camera you own, live in one calm grid. On iPhone, iPad and Apple Watch.
 
-TileCam connects to your own go2rtc server and shows all your cameras at once. No cloud, no account, no subscription. Video goes straight from your server to your screen.
+TileCam connects to your own go2rtc server and shows all your cameras at once. Pinch any tile to frame it your way. No cloud, no account, no subscription: video goes straight from your server to your screen.
 
 ONE GRID FOR EVERY CAMERA
-Tap a camera to add it. The grid reflows to fit: one camera full screen, four in a 2×2, or as many as you have. Each tile is live, and the grid stays quiet and out of the way.
+Tap a camera to add it. The grid reflows to fit: one camera full screen, four in a 2×2, or as many as you have. Every tile is live, and the grid stays quiet and out of the way.
 
-ZOOM INTO ANY CAMERA
-Pinch to read a label, check a face or look closer at the cot. TileCam remembers where you left each camera, so your view is there next time.
+FRAME EVERY CAMERA YOUR WAY
+Pinch any tile to zoom in until the picture fills it, or go closer to read a label, check a face or watch the cot. Drag to pan. TileCam keeps each camera's framing, so it is there next time, in Picture in Picture, and on Apple Watch.
 
 SEE MOVEMENT YOU WOULD MISS
 Turn on motion view for any tile. Breathing makes small movements larger. Motion Flow shows which way things move. Heat Map shows where. Useful for a sleeping baby, a quiet yard or a pet that has gone still.
