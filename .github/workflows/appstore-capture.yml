@@ -40,7 +40,7 @@ jobs:
           # plays one tile at a time, so it takes macos-15, which is easier to get.
           python3 - "$targets" >> "$GITHUB_OUTPUT" <<'EOF'
           import json, sys
-          runner = {"iphone": "macos-26", "ipad": "macos-26", "watch": "macos-15"}
+          runner = {"iphone": "macos-26", "ipad": "macos-26", "watch": "macos-15-intel"}
           inc = [{"target": t, "runner": runner[t]} for t in sys.argv[1].split() if t in runner]
           print("matrix=" + json.dumps({"include": inc}))
           EOF
