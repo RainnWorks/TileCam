@@ -74,6 +74,9 @@ jobs:
           echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
 
       - name: Install ffmpeg (shrinks the raw recordings before upload)
+        # The Watch job records nothing.
+        if: matrix.target != 'watch'
+        timeout-minutes: 15
         run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg || echo "no ffmpeg"
 
       - name: Generate project
