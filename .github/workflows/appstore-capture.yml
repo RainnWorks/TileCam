@@ -16,9 +16,10 @@ on:
       - "marketing/appstore/capture/**"
       - "TileCamUITests/AppStoreCaptureTests.swift"
 
+# No cancel-on-push: Apple Silicon runners can take a long time to come free, and
+# runs for different targets should not cancel each other.
 concurrency:
-  group: appstore-capture-${{ github.ref }}
-  cancel-in-progress: true
+  group: appstore-capture-${{ github.sha }}
 
 jobs:
   # Picks the targets (a push runs those in marketing/appstore/capture/targets.txt)

@@ -13,7 +13,7 @@ import json, os, re, shutil, sys
 root = os.path.abspath(sys.argv[1])
 
 
-def attachments(src, dst):
+def attachments(src, dst, dev):
     for sub in os.listdir(src):
         d = os.path.join(src, sub)
         man = os.path.join(d, "manifest.json")
@@ -25,7 +25,16 @@ def attachments(src, dst):
                 name = re.sub(r"_\d+_[0-9A-F-]{36}", "", name)   # "01-grid_0_<uuid>.png"
                 if not name.endswith(".png"):
                     name = os.path.splitext(name)[0] + ".png"
-                shutil.copy(os.path.join(d, a["exportedFileName"]), os.path.join(dst, name))
+                target = os.path.join(dst, name)
+                shutil.copy(os.path.join(d, a["exportedFileName"]), target)
+                if dev == "ipad" and name.endswith(".png"):
+                    # Screenshots come in the framebuffer's portrait orientation; the
+                    # iPad shots are landscape (status bar on the right edge).
+                    import subprocess
+                    w, h = map(int, subprocess.run(["identify", "-format", "%w %h", target],
+                                                   capture_output=True, text=True).stdout.split())
+                    if h > w:
+                        subprocess.run(["mogrify", "-rotate", "-90", target], check=True)
                 print(" ", sub, "->", name)
 
 
@@ -36,7 +45,7 @@ for dev in ("iphone", "ipad", "watch"):
     dst = os.path.join(root, dev)
     os.makedirs(dst, exist_ok=True)
     print(dev)
-    attachments(src, dst)
+    attachments(src, dst, dev)
     for f in os.listdir(src):
         if f.startswith(("preview-raw", "marks-")) or f.endswith(".mov"):
             shutil.copy(os.path.join(src, f), os.path.join(dst, f))
