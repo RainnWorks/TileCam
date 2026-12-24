@@ -53,16 +53,23 @@ jobs:
       - name: Demo feed is in Debug, not in Release
         run: |
           set -euo pipefail
-          markers="tilecam-demo.thenairn.com uiTestDemoFeed startDemoFeed"
+          # The demo host (a long string literal, so it sits in the binary's
+          # string table) and two function names from DemoFeed.swift. Short Swift
+          # strings like the launch argument are stored inline, so they are not
+          # greppable; the host and the symbols are.
+          markers="tilecam-demo.thenairn.com startDemoFeed demoSubscribe"
           check() { # config, expect (yes|no)
             app=$(find "dd-$1/Build/Products" -maxdepth 2 -name 'TileCam.app' -type d | head -n 1)
             watch=$(find "$app" -name 'TileCamWatch.app' -type d | head -n 1)
             [ -n "$app" ] && [ -n "$watch" ] || { echo "::error::$1 apps not found"; exit 1; }
-            echo "$1: $app"; echo "$1: $watch"
+            echo "$1: $watch"
+            dump="strings-$1.txt"; : > "$dump"
+            # Every Mach-O file in the Watch app (Debug splits code into a .debug.dylib).
+            while IFS= read -r f; do
+              if file -b "$f" | grep -q Mach-O; then echo "  $f"; strings -a "$f" >> "$dump"; fi
+            done < <(find "$watch" -type f)
             for m in $markers; do
-              # Search every Mach-O file in the Watch app (Debug may split code into a .debug.dylib).
-              if find "$watch" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O' _ {} \; -print \
-                   | xargs -I{} strings -a {} | grep -q "$m"; then found=yes; else found=no; fi
+              if grep -qF "$m" "$dump"; then found=yes; else found=no; fi
               echo "$1 watch app contains '$m': $found"
               [ "$found" = "$2" ] || { echo "::error::$1 build: '$m' found=$found, expected $2"; exit 1; }
             done
