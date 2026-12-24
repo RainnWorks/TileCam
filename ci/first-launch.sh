@@ -80,6 +80,15 @@ for round in 1 2 3; do
     FAILED=1
   fi
 done
+# ---- PiP: leave the app with tiles playing and look for a PiP window --------
+# Informational only (the simulator may not float PiP); the result is in the log.
+from=$(wc -l < "$OUT/app.log")
+xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null 2>&1 || true
+sleep 8
+xcrun simctl io "$DEV" screenshot "$OUT/pip-home.png" >/dev/null 2>&1 || true
+pip=$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -E "PiP (did start|failed|will start|possible|prepared|controller)" | sed 's/.*\] //' | tr '\n' ';')
+log "PiP after leaving the app: ${pip:-no PiP log lines}"
+xcrun simctl terminate "$DEV" com.apple.Preferences 2>/dev/null || true
 xcrun simctl terminate "$DEV" "$BUNDLE" 2>/dev/null || true
 
 # ---- 2. The same through XCUITest (FirstLaunchTests), Apple Silicon only ----
