@@ -17,7 +17,7 @@ on:
           - macos-15-intel
 
 concurrency:
-  group: first-launch-${{ github.ref }}-${{ inputs.runner || 'pr' }}
+  group: first-launch-${{ github.sha }}-${{ inputs.runner || 'pr' }}
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +29,9 @@ jobs:
       matrix:
         runner: ${{ fromJSON(inputs.runner && format('["{0}"]', inputs.runner) || '["macos-26","macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
+    # The bug only shows on Apple Silicon (macos-26); Intel is a slower,
+    # best-effort second opinion and must not block.
+    continue-on-error: ${{ matrix.runner == 'macos-15-intel' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -52,6 +55,7 @@ jobs:
       - run: xcodegen generate
 
       - name: Cold launch with saved cameras
+        timeout-minutes: 40
         run: bash ci/first-launch.sh
 
       - uses: actions/upload-artifact@v4
