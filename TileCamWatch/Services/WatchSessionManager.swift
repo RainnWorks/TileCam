@@ -82,8 +82,20 @@ final class WatchSessionManager: NSObject, ObservableObject {
     /// Included in subscribe messages so the iPhone can reject stale requests.
     private var subscribeGeneration: UInt64 = 0
 
+    #if DEBUG
+    /// Screenshot demo feed state (see DemoFeed.swift). Not in Release builds.
+    var demoTask: Task<Void, Never>?
+    var demoViewport: (CGFloat, CGFloat, CGFloat) = (1, 0.5, 0.5)
+    #endif
+
     override init() {
         super.init()
+        #if DEBUG
+        if Self.isDemoFeedOn {
+            startDemoFeed()
+            return
+        }
+        #endif
         guard WCSession.isSupported() else { return }
         let s = WCSession.default
         s.delegate = self
@@ -205,6 +217,13 @@ final class WatchSessionManager: NSObject, ObservableObject {
         lastFrameTime = nil
         isStreamPaused = false
 
+        #if DEBUG
+        if Self.isDemoFeedOn {
+            demoSubscribe(streamName: streamName, zoom: zoom, centerX: centerX, centerY: centerY)
+            return
+        }
+        #endif
+
         if mode != .videoOnly {
             audioPlayer.start()
         }
@@ -303,6 +322,12 @@ final class WatchSessionManager: NSObject, ObservableObject {
     }
 
     func sendViewport(zoom: CGFloat, centerX: CGFloat, centerY: CGFloat) {
+        #if DEBUG
+        if Self.isDemoFeedOn {
+            demoViewport = (zoom, centerX, centerY)
+            return
+        }
+        #endif
         guard let session, session.isReachable else { return }
         session.sendMessage(
             [
@@ -321,6 +346,10 @@ final class WatchSessionManager: NSObject, ObservableObject {
     func unsubscribe() {
         subscribeRetryTask?.cancel()
         subscribeRetryTask = nil
+
+        #if DEBUG
+        stopDemoFeed()
+        #endif
 
         let wasSubscribed = subscribedStream != nil
         subscribedStream = nil

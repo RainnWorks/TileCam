@@ -1,0 +1,71 @@
+name: Debug-only check
+
+# Builds the app (with its Watch app) in Debug and Release for the simulator and
+# checks that the screenshot demo feed is in Debug only. The Release binaries
+# must not contain the demo server host or its launch argument.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: debug-only-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode with the iOS simulator SDK
+        run: |
+          set -euo pipefail
+          for xc in $(ls -d /Applications/Xcode*.app | sort -Vr); do
+            if DEVELOPER_DIR="$xc/Contents/Developer" xcodebuild -showsdks 2>/dev/null | grep -qi iphonesimulator; then
+              sudo xcode-select -s "$xc/Contents/Developer"; break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Install xcodegen
+        run: |
+          curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - run: xcodegen generate
+
+      - name: Build Debug and Release
+        run: |
+          set -euo pipefail
+          for config in Debug Release; do
+            xcodebuild build -project TileCam.xcodeproj -scheme TileCam \
+              -configuration "$config" -sdk iphonesimulator \
+              -destination "generic/platform=iOS Simulator" \
+              -derivedDataPath "dd-$config" \
+              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+              PROVISIONING_PROFILE_SPECIFIER= CODE_SIGNING_REQUIRED=NO \
+              | tail -n 20
+          done
+
+      - name: Demo feed is in Debug, not in Release
+        run: |
+          set -euo pipefail
+          markers="tilecam-demo.thenairn.com uiTestDemoFeed startDemoFeed"
+          check() { # config, expect (yes|no)
+            app=$(find "dd-$1/Build/Products" -maxdepth 2 -name 'TileCam.app' -type d | head -n 1)
+            watch=$(find "$app" -name 'TileCamWatch.app' -type d | head -n 1)
+            [ -n "$app" ] && [ -n "$watch" ] || { echo "::error::$1 apps not found"; exit 1; }
+            echo "$1: $app"; echo "$1: $watch"
+            for m in $markers; do
+              # Search every Mach-O file in the Watch app (Debug may split code into a .debug.dylib).
+              if find "$watch" -type f -exec sh -c 'file -b "$1" | grep -q Mach-O' _ {} \; -print \
+                   | xargs -I{} strings -a {} | grep -q "$m"; then found=yes; else found=no; fi
+              echo "$1 watch app contains '$m': $found"
+              [ "$found" = "$2" ] || { echo "::error::$1 build: '$m' found=$found, expected $2"; exit 1; }
+            done
+          }
+          check Debug yes
+          check Release no
+          echo "Release Watch app has no demo feed."
