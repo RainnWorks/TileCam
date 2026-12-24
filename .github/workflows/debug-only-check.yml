@@ -1,0 +1,78 @@
+name: Debug-only check
+
+# Builds the app (with its Watch app) in Debug and Release for the simulator and
+# checks that the screenshot demo feed is in Debug only. The Release binaries
+# must not contain the demo server host or its launch argument.
+on:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: debug-only-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    # Build only, so Intel is fine; arm64 runners often sit queued for capacity.
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode with the iOS simulator SDK
+        run: |
+          set -euo pipefail
+          for xc in $(ls -d /Applications/Xcode*.app | sort -Vr); do
+            if DEVELOPER_DIR="$xc/Contents/Developer" xcodebuild -showsdks 2>/dev/null | grep -qi iphonesimulator; then
+              sudo xcode-select -s "$xc/Contents/Developer"; break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Install xcodegen
+        run: |
+          curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - run: xcodegen generate
+
+      - name: Build Debug and Release
+        run: |
+          set -euo pipefail
+          for config in Debug Release; do
+            xcodebuild build -project TileCam.xcodeproj -scheme TileCam \
+              -configuration "$config" \
+              -destination "generic/platform=iOS Simulator" \
+              -derivedDataPath "dd-$config" \
+              CODE_SIGN_IDENTITY=- CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM= \
+              PROVISIONING_PROFILE_SPECIFIER= CODE_SIGNING_REQUIRED=NO \
+              | tail -n 20
+          done
+
+      - name: Demo feed is in Debug, not in Release
+        run: |
+          set -euo pipefail
+          # The demo host (a long string literal, found by strings) and two
+          # function names from DemoFeed.swift (found by nm). Short Swift strings
+          # like the launch argument are stored inline, so they are not greppable.
+          markers="tilecam-demo.thenairn.com startDemoFeed demoSubscribe"
+          check() { # config, expect (yes|no)
+            app=$(find "dd-$1/Build/Products" -maxdepth 2 -name 'TileCam.app' -type d | head -n 1)
+            watch=$(find "$app" -name 'TileCamWatch.app' -type d | head -n 1)
+            [ -n "$app" ] && [ -n "$watch" ] || { echo "::error::$1 apps not found"; exit 1; }
+            echo "$1: $watch"
+            dump="strings-$1.txt"; : > "$dump"
+            # Every Mach-O file in the Watch app (Debug splits code into a .debug.dylib).
+            while IFS= read -r f; do
+              case "$(file -b "$f")" in *Mach-O*) echo "  $f"; strings -a "$f" >> "$dump"; nm -a "$f" >> "$dump" 2>/dev/null || true ;; esac
+            done < <(find "$watch" -type f)
+            for m in $markers; do
+              if grep -qF "$m" "$dump"; then found=yes; else found=no; fi
+              echo "$1 watch app contains '$m': $found"
+              [ "$found" = "$2" ] || { echo "::error::$1 build: '$m' found=$found, expected $2"; exit 1; }
+            done
+          }
+          check Debug yes
+          check Release no
+          echo "Release Watch app has no demo feed."
