@@ -56,6 +56,7 @@ struct StreamTileView: View {
     }
 
     var body: some View {
+        let _ = log.debug("[\(stream.name, privacy: .public)] body track=\(client.videoTrack != nil) ready=\(client.videoReady) ice=\(client.connectionState.rawValue)")
         ZStack {
             Color.black
                 .contentShape(Rectangle())
@@ -104,11 +105,14 @@ struct StreamTileView: View {
         .onChange(of: appState.isGlobalAudioEnabled) { _, _ in syncAudioState() }
         .onChange(of: appState.mutedStreamNames) { _, _ in syncAudioState() }
         .onChange(of: client.audioTrack) { _, _ in syncAudioState() }
+        .onChange(of: client.videoReady) { _, ready in
+            if ready { appState.warmUpPiP() }
+        }
         .task {
             log.info("[\(stream.name, privacy: .public)] tile task start client=\(ObjectIdentifier(client).hashValue)")
             appState.activeClients[stream.name] = client
             appState.activeTransforms[stream.name] = transform
-            await client.connect()
+            client.connect()
         }
         .onDisappear {
             log.info("[\(stream.name, privacy: .public)] tile disappear client=\(ObjectIdentifier(client).hashValue)")
@@ -644,7 +648,7 @@ struct StreamTileView: View {
     private var unreachableOverlay: some View {
         Button {
             zoomHaptic.impactOccurred()
-            Task { await client.connect() }
+            client.connect()
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: "wifi.exclamationmark")
@@ -673,7 +677,7 @@ struct StreamTileView: View {
 
             if !client.isRetrying {
                 Button {
-                    Task { await client.connect() }
+                    client.connect()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption.weight(.bold))

@@ -1,4 +1,7 @@
 import SwiftUI
+import os
+
+private let gridLog = Logger(subsystem: "works.rainn.tilecam", category: "TileGrid")
 
 struct TileGridView: View {
     @EnvironmentObject var appState: AppState
@@ -67,10 +70,8 @@ struct TileGridView: View {
             } else if let service = appState.go2rtcService {
                 let layout = tileLayout(count: streams.count, size: geo.size)
 
-                LazyVGrid(
-                    columns: Array(repeating: GridItem(.flexible(), spacing: 2), count: layout.columns),
-                    spacing: 2
-                ) {
+                let _ = gridLog.info("grid body size=\(Int(geo.size.width))x\(Int(geo.size.height)) tiles=\(streams.count)")
+                TileGridLayout(columns: layout.columns, tileHeight: layout.tileHeight, spacing: 2) {
                     ForEach(streams) { stream in
                         StreamTileView(
                             stream: stream,
@@ -120,5 +121,40 @@ struct TileGridView: View {
         let tileHeight = max(100, (size.height - totalSpacing) / CGFloat(rows))
 
         return TileLayout(columns: columns, tileHeight: tileHeight)
+    }
+}
+
+/// Lays the tiles out in rows of `columns`, left to right, each `tileHeight` tall,
+/// like the LazyVGrid it replaces. Not lazy: every tile is an ordinary view that
+/// is built once and redraws like any other. All tiles are on screen at once, so
+/// laziness never saved anything.
+struct TileGridLayout: Layout {
+    var columns: Int
+    var tileHeight: CGFloat
+    var spacing: CGFloat = 2
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = max(1, Int(ceil(Double(subviews.count) / Double(max(1, columns)))))
+        return CGSize(
+            width: proposal.width ?? 0,
+            height: CGFloat(rows) * tileHeight + CGFloat(rows - 1) * spacing
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cols = max(1, columns)
+        let width = max(0, (bounds.width - CGFloat(cols - 1) * spacing) / CGFloat(cols))
+        for (index, subview) in subviews.enumerated() {
+            let row = index / cols
+            let col = index % cols
+            subview.place(
+                at: CGPoint(
+                    x: bounds.minX + CGFloat(col) * (width + spacing),
+                    y: bounds.minY + CGFloat(row) * (tileHeight + spacing)
+                ),
+                anchor: .topLeading,
+                proposal: ProposedViewSize(width: width, height: tileHeight)
+            )
+        }
     }
 }

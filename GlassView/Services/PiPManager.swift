@@ -89,6 +89,9 @@ final class PiPManager: NSObject, ObservableObject {
     private var displayView: PiPDisplayView?
     private var pixelBufferPool: CVPixelBufferPool?
     private var renderTimer: CADisplayLink?
+    /// Slow foreground timer that keeps PiP possible (see `warmUp`).
+    private var warmTimer: Timer?
+    private var possibleObserver: NSKeyValueObservation?
     private var entries: [PiPStreamEntry] = []
     private let ciContext = CIContext(options: [.useSoftwareRenderer: false, .cacheIntermediates: false])
     private let colorSpace = CGColorSpaceCreateDeviceRGB()
@@ -103,15 +106,47 @@ final class PiPManager: NSObject, ObservableObject {
 
     // MARK: - Public API
 
-    /// Sets up PiP infrastructure while in foreground. iOS will auto-start PiP on background.
+    /// Builds the PiP controller while the app is still in the foreground, as soon
+    /// as a tile plays, and keeps a recent frame in its layer.
+    ///
+    /// iOS floats a PiP window on Home only if the controller already exists and
+    /// reports `isPictureInPicturePossible` at that moment. Building it in
+    /// `.inactive`, a few milliseconds before `.background`, was always too late,
+    /// so PiP never started on the first trip to the Home Screen.
+    func warmUp(clients: [WebRTCClient], viewports: [String: (CGFloat, CGFloat, CGFloat)]) {
+        guard isPossible, !userDismissed, renderTimer == nil else { return }
+        guard attachSinks(clients: clients, viewports: viewports) else { return }
+        ensureController()
+        startWarmTimer()
+        renderTick()
+    }
+
+    /// Sets up PiP just before backgrounding. iOS will auto-start PiP on background.
     /// viewport dict: streamName → (zoom, centerX, centerY)
     func prepare(clients: [WebRTCClient], viewports: [String: (CGFloat, CGFloat, CGFloat)]) {
         guard isPossible else { return }
         userDismissed = false
 
-        tearDownSinks()
+        guard attachSinks(clients: clients, viewports: viewports) else { return }
+        ensureController()
 
-        // Set up sinks on video tracks
+        // Kick the render loop immediately so the display layer has content
+        // by the time iOS promotes it into the PiP window.
+        stopWarmTimer()
+        startRenderLoop()
+        // Push a synchronous first frame so the layer isn't empty when PiP
+        // animates in.
+        renderTick()
+
+        isActive = true
+        log.info("PiP prepared with \(self.entries.count) streams")
+    }
+
+    /// Puts a frame sink on every playing tile. Returns false (and tears PiP
+    /// down) when no tile has video, so a stale controller can't float an old
+    /// frame after the last camera was removed.
+    private func attachSinks(clients: [WebRTCClient], viewports: [String: (CGFloat, CGFloat, CGFloat)]) -> Bool {
+        tearDownSinks()
         for client in clients {
             guard let track = client.videoTrack else { continue }
             let sink = VideoFrameSink()
@@ -127,12 +162,16 @@ final class PiPManager: NSObject, ObservableObject {
                 centerY: vp.2
             ))
         }
-
         guard !entries.isEmpty else {
             log.warning("No video tracks for PiP")
-            return
+            if pipController != nil { stop() }
+            return false
         }
+        return true
+    }
 
+    /// Creates the hidden display view and the PiP controller once.
+    private func ensureController() {
         // Create the display view in the window. Sized to match the window
         // and inserted behind everything else so it's fully obscured by the
         // app UI — but gives PiP a full-screen source rect, so the restore
@@ -165,19 +204,28 @@ final class PiPManager: NSObject, ObservableObject {
             controller.delegate = self
             controller.canStartPictureInPictureAutomaticallyFromInline = true
             controller.requiresLinearPlayback = true
+            possibleObserver = controller.observe(\.isPictureInPicturePossible, options: [.new]) { _, change in
+                log.info("PiP possible: \(change.newValue ?? false)")
+            }
             pipController = controller
             log.info("PiP controller created (sample buffer mode)")
         }
+    }
 
-        // Kick the render loop immediately so the display layer has content
-        // by the time iOS promotes it into the PiP window.
-        startRenderLoop()
-        // Push a synchronous first frame so the layer isn't empty when PiP
-        // animates in.
-        renderTick()
+    /// While in the foreground, a slow timer keeps a recent composite in the
+    /// layer so PiP stays possible without the cost of the full render loop.
+    private func startWarmTimer() {
+        guard warmTimer == nil else { return }
+        let timer = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.renderTick() }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        warmTimer = timer
+    }
 
-        isActive = true
-        log.info("PiP prepared with \(self.entries.count) streams")
+    private func stopWarmTimer() {
+        warmTimer?.invalidate()
+        warmTimer = nil
     }
 
     /// Pause rendering when returning to foreground. Keeps controller alive for next background.
@@ -194,6 +242,8 @@ final class PiPManager: NSObject, ObservableObject {
     /// Full teardown — call when streams are removed or user explicitly closes PiP.
     func stop() {
         stopRenderLoop()
+        stopWarmTimer()
+        possibleObserver = nil
 
         pipController?.stopPictureInPicture()
         pipController = nil
@@ -225,6 +275,7 @@ final class PiPManager: NSObject, ObservableObject {
     // MARK: - Render Loop
 
     private func startRenderLoop() {
+        stopWarmTimer()
         guard renderTimer == nil else { return }
         let timer = CADisplayLink(target: self, selector: #selector(renderTick))
         timer.preferredFrameRateRange = CAFrameRateRange(minimum: 10, maximum: 30, preferred: 15)

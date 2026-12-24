@@ -68,7 +68,7 @@ for round in 1 2 3; do
     sleep 2
     still=()
     for n in "${missing[@]}"; do
-      tail -n +"$((from + 1))" "$OUT/app.log" | grep -qF "[$n] First video frame rendered" || still+=("$n")
+      tail -n +"$((from + 1))" "$OUT/app.log" | grep -qF "[$n] First video frame rendered (view)" || still+=("$n")
     done
     missing=("${still[@]+"${still[@]}"}")
   done
