@@ -112,6 +112,14 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     /// On the simulator the first tile after launch sometimes never connects.
     /// Removing it and adding it back (two taps on its name) reconnects it, the same
     /// as a user would. It moves to the end of the grid.
+    /// Where an element sits, or nil if it has gone. Reading `.frame` on an element
+    /// that just hid (the name bar auto-hides) fails the whole test; a snapshot
+    /// only throws.
+    private func center(_ e: XCUIElement) -> CGPoint? {
+        guard let f = (try? e.snapshot())?.frame, f.width > 0 else { return nil }
+        return CGPoint(x: f.midX, y: f.midY)
+    }
+
     private func unstick(_ app: XCUIApplication, _ names: [String]) {
         for name in names where !tile(app, name).exists {
             print("unsticking \(name)")
@@ -119,8 +127,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             // Looking up an element takes seconds while tiles play, long enough for
             // the name bar to hide again. Read the position once, then tap there.
             let token = app.buttons[label(name)]
-            guard token.waitForExistence(timeout: 5) else { continue }
-            let at = CGPoint(x: token.frame.midX, y: token.frame.midY)
+            guard token.waitForExistence(timeout: 5), let at = center(token) else { continue }
             tapPoint(app, at)                       // remove (keeps the bar up)
             Thread.sleep(forTimeInterval: 1.5)
             tapPoint(app, at)                       // add back
@@ -150,8 +157,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         for name in streams where !unzoomed.contains(name) {
             // The tile container exists even while a tile is still connecting.
             let box = app.otherElements["Stream: \(label(name))"]
-            guard box.exists else { print("no tile for \(name)"); continue }
-            let f = box.frame
+            guard box.exists, let f = (try? box.snapshot())?.frame else { print("no tile for \(name)"); continue }
             guard f.width > 0, f.height > 0 else { continue }
             let r = f.width / f.height
             let va = videoAspect(name)
@@ -388,8 +394,7 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         // Take the first connection after launch (the one that can stick) off
         // camera: add the last clip, let it connect, remove it.
         let warm = app.buttons[label(cameras.last!)]
-        if warm.waitForExistence(timeout: 5) {
-            let at = CGPoint(x: warm.frame.midX, y: warm.frame.midY)
+        if warm.waitForExistence(timeout: 5), let at = center(warm) {
             tapPoint(app, at)
             _ = tile(app, cameras.last!).waitForExistence(timeout: 30)
             chrome(app, true, tapOn: cameras.last!)
@@ -402,8 +407,8 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         var spots: [CGPoint] = []
         for name in cameras {
             let token = app.buttons[label(name)]
-            if token.waitForExistence(timeout: 5) {
-                spots.append(CGPoint(x: token.frame.midX, y: token.frame.midY))
+            if token.waitForExistence(timeout: 5), let at = center(token) {
+                spots.append(at)
             }
         }
         mark("grid-start")
