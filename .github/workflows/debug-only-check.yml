@@ -50,6 +50,23 @@ jobs:
               | tail -n 20
           done
 
+      - name: Keep-controls switch is in Debug, not in Release
+        run: |
+          set -euo pipefail
+          check() { # config, expect (yes|no)
+            app=$(find "dd-$1/Build/Products" -maxdepth 2 -name 'TileCam.app' -type d | head -n 1)
+            [ -n "$app" ] || { echo "::error::$1 app not found"; exit 1; }
+            dump="ios-strings-$1.txt"; : > "$dump"
+            while IFS= read -r f; do
+              case "$(file -b "$f")" in *Mach-O*) strings -a "$f" >> "$dump" ;; esac
+            done < <(find "$app" -maxdepth 1 -type f)
+            if grep -qF uiTestKeepControls "$dump"; then found=yes; else found=no; fi
+            echo "$1 iPhone app contains 'uiTestKeepControls': $found"
+            [ "$found" = "$2" ] || { echo "::error::$1 build: found=$found, expected $2"; exit 1; }
+          }
+          check Debug yes
+          check Release no
+
       - name: Demo feed is in Debug, not in Release
         run: |
           set -euo pipefail
