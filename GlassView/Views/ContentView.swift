@@ -296,6 +296,11 @@ struct ContentView: View {
         hideTimer?.cancel()
         // Don't auto-hide if no streams selected — user needs to see the UI
         guard !appState.selectedStreams.isEmpty else { return }
+        #if DEBUG
+        // UI tests only: `-uiTestKeepControls YES` keeps the controls up, because the
+        // simulator can take longer than the hide delay to find a button.
+        if UserDefaults.standard.bool(forKey: "uiTestKeepControls") { return }
+        #endif
         hideTimer = Task {
             try? await Task.sleep(for: autoHideDelay)
             guard !Task.isCancelled else { return }
