@@ -41,7 +41,9 @@ def probe(path):
                           "stream=width,height:format=duration", "-of", "json", path],
                          capture_output=True, text=True, check=True).stdout
     d = json.loads(out)
-    return d["streams"][0]["width"], d["streams"][0]["height"], float(d["format"]["duration"])
+    if not d.get("streams"):
+        return 0, 0, 0.0
+    return d["streams"][0]["width"], d["streams"][0]["height"], float(d["format"].get("duration", 0))
 
 
 def main(device, cap, out):
@@ -64,6 +66,15 @@ def main(device, cap, out):
     if device == "iphone" and rw > rh:
         rotate = "transpose=1,"
     fit = f"{rotate}scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},fps=30,format=yuv420p"
+
+    # simctl writes a frame only when the screen changes, so a still moment has no
+    # frames at all. Make one constant 30 fps, final-size copy first (each gap holds
+    # the previous frame), then cut beats from that.
+    cfr = os.path.join(out, f"{device}-cfr.mp4")
+    sh(["ffmpeg", "-y", "-v", "error", "-i", raw, "-vf", fit, "-fps_mode", "cfr", "-an",
+        "-c:v", "libx264", "-preset", "fast", "-crf", "12", cfr])
+    raw = cfr
+    fit = "null"
 
     caps_dir = os.path.join(out, "captions")
     segs = []
@@ -88,7 +99,10 @@ def main(device, cap, out):
             cmd += ["-vf", fit]
         cmd += ["-an", "-c:v", "libx264", "-preset", "slow", "-crf", "14", seg]
         sh(cmd)
-        segs.append((seg, length))
+        real = probe(seg)[2]
+        if real < 1.0:
+            print("skip beat", i, "too short after cut"); os.remove(seg); continue
+        segs.append((seg, real))
 
     # Join the beats with short crossfades.
     inputs, filt, last, offset = [], [], "0:v", 0.0
@@ -117,6 +131,7 @@ def main(device, cap, out):
         os.path.join(out, name.replace(".mp4", "-poster.png"))])
     for seg, _ in segs:
         os.remove(seg)
+    os.remove(cfr)
     print("wrote", final)
 
 
