@@ -69,6 +69,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             "-uiTestStreams", streams.joined(separator: ","),
             "-uiTestForceWatchUnlock", "YES",
         ] + extra
+        // The app ignores an empty -uiTestStreams and restores the last selection.
+        // An empty array in the argument domain really starts with no cameras.
+        if streams.isEmpty { app.launchArguments += ["-selectedStreamNames", "()"] }
         app.launch()
         return app
     }
