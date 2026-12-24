@@ -40,8 +40,8 @@
     {
       "id": "05-watch",
       "layout": "watch-duo",
-      "raw": "watch-phone-puppies.png",
-      "watch": "watch-puppies.png",
+      "raw": "watch-phone-rabbits.png",
+      "watch": "watch-rabbits.png",
       "accent": "#34c759",
       "kicker": "Apple Watch",
       "headline": "The nursery,<br>on your wrist.",

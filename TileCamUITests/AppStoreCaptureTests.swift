@@ -19,8 +19,17 @@ final class AppStoreCaptureTests: TileCamUITestCase {
 
     private static let demoServer = "https://tilecam-demo.thenairn.com"
 
-    /// Grid order, chosen so the busiest, most colourful clips sit top left.
-    private let cameras = ["puppies", "living_room", "garden", "kennel", "waterhole", "barn"]
+    /// The demo server's six clips, in grid order. Each role below names the clip
+    /// used for one story beat, so a clip swap only touches this block.
+    private var cameras = ["garden", "porch", "rabbits", "driveway", "barn", "night_street"]
+    private var four = ["porch", "rabbits", "garden", "driveway"]
+    private var two = ["garden", "barn"]
+    private var motionCam = "rabbits"        // motion view
+    private var singleCam = "rabbits"        // full screen zoom
+    private var deepZoom: [String: CGFloat] = ["rabbits": 1.8, "garden": 2.4]
+    private var pinchCam = "driveway"        // preview: a real pinch from fit to fill
+    private var closerCam = "rabbits"        // preview: then pinch in closer
+    private var watchSends = ["porch", "rabbits", "garden", "driveway"]
 
     private var env: [String: String] { ProcessInfo.processInfo.environment }
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -30,6 +39,27 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         try XCTSkipUnless(env["TILECAM_APPSTORE_CAPTURE"] == "1",
                           "App Store capture runs only from the capture workflow")
         continueAfterFailure = true
+        remapToServer()
+    }
+
+    /// If the server's clips are not the ones named above (say, mid clip swap), map
+    /// each role onto the server's clips in order, so the pipeline still runs.
+    private func remapToServer() {
+        let base = env["TILECAM_TEST_SERVER"] ?? Self.demoServer
+        guard let url = URL(string: "\(base)/api/streams"),
+              let data = try? Data(contentsOf: url),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
+        let have = json.keys.sorted()
+        guard !Set(cameras).isSubset(of: Set(have)), have.count >= cameras.count else { return }
+        var map: [String: String] = [:]
+        for (i, name) in cameras.enumerated() { map[name] = have[i] }
+        let m = { (n: String) in map[n] ?? n }
+        print("remapping clips: \(map)")
+        cameras = cameras.map(m); four = four.map(m); two = two.map(m)
+        motionCam = m(motionCam); singleCam = m(singleCam); pinchCam = m(pinchCam); closerCam = m(closerCam)
+        watchSends = watchSends.map(m)
+        deepZoom = Dictionary(uniqueKeysWithValues: deepZoom.map { (m($0.key), $0.value) })
+        subject = Dictionary(uniqueKeysWithValues: subject.map { (m($0.key), $0.value) })
     }
 
     // MARK: - Helpers
@@ -95,6 +125,8 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         Thread.sleep(forTimeInterval: 1)
         var states: [String: [String: Double]] = [:]
         for name in streams where !unzoomed.contains(name) {
+            // A tile that never started playing has no frame to read; leave it at 1x.
+            guard tile(app, name).exists else { print("no tile for \(name)"); continue }
             let f = tile(app, name).frame
             guard f.width > 0, f.height > 0 else { continue }
             let r = f.width / f.height
@@ -121,9 +153,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     }
 
     /// Where each clip's subject sits, as a point in the tile (0 to 1).
-    private let subject: [String: (x: CGFloat, y: CGFloat)] = [
-        "puppies": (0.55, 0.42), "garden": (0.33, 0.30), "kennel": (0.47, 0.42),
-        "waterhole": (0.62, 0.42), "living_room": (0.40, 0.62), "barn": (0.42, 0.50),
+    private var subject: [String: (x: CGFloat, y: CGFloat)] = [
+        "garden": (0.5, 0.5), "porch": (0.5, 0.5), "rabbits": (0.5, 0.5),
+        "driveway": (0.5, 0.5), "barn": (0.5, 0.5), "night_street": (0.5, 0.5),
     ]
 
     private func label(_ name: String) -> String {
@@ -212,20 +244,20 @@ final class AppStoreCaptureTests: TileCamUITestCase {
 
         // 2. Zoom: two tiles pinched in close on their subject, the rest filled.
         app = launchFilled(streams: cameras, focus: subject,
-                           extraZoom: ["garden": 2.6, "puppies": 1.8])
+                           extraZoom: deepZoom)
         Thread.sleep(forTimeInterval: 3)
         chrome(app, false, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 1.5)
         snap("02-zoom-grid")
-        chrome(app, true, tapOn: "garden")
+        chrome(app, true, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 0.8)
         snap("02-zoom-grid-chrome")
         app.terminate()
 
-        // 2b. One camera full screen, zoomed onto the puppies.
-        app = launchFilled(streams: ["puppies"], focus: subject, extraZoom: ["puppies": 1.3])
+        // 2b. One camera full screen, zoomed onto its subject.
+        app = launchFilled(streams: [singleCam], focus: subject, extraZoom: [singleCam: 1.3])
         Thread.sleep(forTimeInterval: 2)
-        chrome(app, false, tapOn: "puppies")
+        chrome(app, false, tapOn: singleCam)
         Thread.sleep(forTimeInterval: 1)
         snap("02-single-zoom")
         app.terminate()
@@ -241,15 +273,14 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         app.terminate()
 
         // 3. Motion view, every mode, on a four-camera grid.
-        let four = ["kennel", "puppies", "garden", "waterhole"]
         app = launchFilled(streams: four)
         Thread.sleep(forTimeInterval: 2)
         for mode in ["breathing", "flow", "heatmap"] {
             // Each tap moves on one mode: off, Breathing, Motion Flow, Heat Map.
-            if cycleMotion(app, "kennel", times: 1) {
+            if cycleMotion(app, motionCam, times: 1) {
                 Thread.sleep(forTimeInterval: 4)
                 snap("03-motion-\(mode)-chrome")
-                chrome(app, false, tapOn: "garden")
+                chrome(app, false, tapOn: four[0])
                 Thread.sleep(forTimeInterval: 2)
                 snap("03-motion-\(mode)")
             }
@@ -267,9 +298,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         app.terminate()
 
         // 5. Two cameras (a spare layout for the story).
-        app = launchFilled(streams: ["waterhole", "garden"])
+        app = launchFilled(streams: two)
         Thread.sleep(forTimeInterval: 3)
-        chrome(app, false, tapOn: "waterhole")
+        chrome(app, false, tapOn: two[0])
         Thread.sleep(forTimeInterval: 1)
         snap("05-two")
         app.terminate()
@@ -319,9 +350,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     /// About 40 s of action; the edit trims it to 15-30 s.
     func testPreview() {
         // Measure the six-camera grid (this also warms the server, so tiles connect
-        // quickly on camera). Every tile starts filled except the waterhole, which
-        // the preview pinches from fit to fill for real.
-        let states = measureFill(streams: cameras, unzoomed: ["waterhole"])
+        // quickly on camera). Every tile starts filled except `pinchCam`, which the
+        // preview pinches from fit to fill for real.
+        let states = measureFill(streams: cameras, unzoomed: [pinchCam])
         let app = launch(streams: [], extra: ["-streamViewStates", statesArg(states)])
         orient()
         let firstToken = app.buttons[label(cameras[0])]
@@ -344,24 +375,24 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         mark("grid-clean")
         Thread.sleep(forTimeInterval: 2.5)
 
-        // Beat 2: a real pinch takes the waterhole from fit to fill, then the garden
-        // tile zooms in on the bird feeder.
+        // Beat 2: a real pinch takes one tile from fit to fill, then another tile
+        // zooms in closer.
         mark("zoom-start")
-        tile(app, "waterhole").pinch(withScale: 2.4, velocity: 1.0)
+        if tile(app, pinchCam).exists { tile(app, pinchCam).pinch(withScale: 2.4, velocity: 1.0) }
         Thread.sleep(forTimeInterval: 2.4)
-        tile(app, "garden").pinch(withScale: 2.4, velocity: 1.0)
+        if tile(app, closerCam).exists { tile(app, closerCam).pinch(withScale: 2.4, velocity: 1.0) }
         Thread.sleep(forTimeInterval: 2.6)
         mark("zoom-end")
 
-        // Beat 3: motion view on the kennel, through every mode.
+        // Beat 3: motion view, through every mode.
         mark("motion-start")
         for _ in 0..<3 {
-            cycleMotion(app, "kennel", times: 1)
+            cycleMotion(app, motionCam, times: 1)
             Thread.sleep(forTimeInterval: 2.6)
         }
-        cycleMotion(app, "kennel", times: 1)   // back to off
+        cycleMotion(app, motionCam, times: 1)   // back to off
         mark("motion-end")
-        chrome(app, false, tapOn: "waterhole")
+        chrome(app, false, tapOn: cameras[0])
         Thread.sleep(forTimeInterval: 1)
 
         // Beat 4: go home, the whole grid floats in Picture in Picture.
@@ -381,13 +412,13 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     /// Sends cameras to the paired Watch simulator, pausing on each so the workflow's
     /// Watch screenshot loop catches it.
     func testWatchRelay() {
-        let app = launchFilled(streams: cameras, focus: subject, extraZoom: ["garden": 2.2])
+        let app = launchFilled(streams: cameras, focus: subject, extraZoom: [cameras[0]: 2.0])
         Thread.sleep(forTimeInterval: 6)   // Watch list fills in
         mark("watch-list")
         snap("watch-phone-grid")
 
-        // The Watch gets each tile's framing; the garden is zoomed on the bird feeder.
-        for name in ["puppies", "waterhole", "garden", "kennel"] {
+        // The Watch gets each tile's framing, including the garden's closer zoom.
+        for name in watchSends {
             guard tile(app, name).exists else { continue }
             let send = app.otherElements["Stream: \(label(name))"].buttons["Send to Apple Watch"]
             chrome(app, true, tapOn: name)

@@ -69,7 +69,7 @@ boot() {
 }
 statusbar() {
   xcrun simctl status_bar "$1" override --time "9:41" --dataNetwork wifi --wifiMode active \
-    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100 \
+    --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState discharging --batteryLevel 100 \
     2>/dev/null || log "status bar override failed on $1"
 }
 
