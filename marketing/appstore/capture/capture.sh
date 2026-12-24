@@ -5,7 +5,7 @@
 #
 #   capture.sh iphone   iPhone 6.9" (Pro Max) screenshots + preview recording
 #   capture.sh ipad     iPad 13" screenshots + preview recording
-#   capture.sh watch    Apple Watch Ultra (49mm) screenshots, relayed from an iPhone
+#   capture.sh watch    Apple Watch Ultra (49mm) screenshots, from the debug demo feed
 #
 # Never point this at a home go2rtc server: only the demo clips may appear.
 set -uo pipefail
@@ -50,7 +50,6 @@ case "$TARGET" in
   watch)
     DEV=$(xcrun simctl create "Capture iPhone" "$PHONE_TYPE" "$IOS_RT")
     WATCH=$(xcrun simctl create "Capture Watch" "$WATCH_TYPE" "$WATCH_RT")
-    xcrun simctl pair "$WATCH" "$DEV" || log "pair failed"
     ;;
 esac
 log "device $DEV ${WATCH:-}"
@@ -108,41 +107,38 @@ case "$TARGET" in
     record_start "$OUT/preview-raw.mov"
     runtest testPreview preview
     record_stop
+    # The iPhone side of the Watch story: a camera with its Send to Apple Watch button.
+    [ "$TARGET" = iphone ] && runtest testWatchPhone watchphone
     ;;
   watch)
+    # The Watch runs on its own with the debug-only demo feed (DemoFeed.swift):
+    # it reads the demo server directly instead of the iPhone, because
+    # WatchConnectivity between simulators is unreliable. Each scene is a fresh
+    # launch with launch arguments, then a screenshot.
     APPDIR=$(find "$DD/Build/Products" -maxdepth 2 -name "TileCamWatch.app" -path "*watchsimulator*" | head -1)
-    PHONEAPP=$(find "$DD/Build/Products" -maxdepth 2 -name "TileCam.app" -path "*iphonesimulator*" | head -1)
-    log "watch app: $APPDIR  phone app: $PHONEAPP"
+    log "watch app: $APPDIR"
     boot "$WATCH"; statusbar "$WATCH"
-    # WatchConnectivity needs an active pair and the Watch app installed as the
-    # iPhone app's companion, as on real devices: install the iPhone app (which
-    # embeds the Watch app) and give the pair time to sync it over.
-    xcrun simctl pair_activate "$(xcrun simctl list pairs -j | python3 -c "
-import json,sys
-for k,v in json.load(sys.stdin)['pairs'].items():
-    if v['watch']['udid']=='$WATCH': print(k)")" 2>/dev/null || log "pair_activate failed"
-    xcrun simctl list pairs | sed -n 1,12p
-    xcrun simctl install "$DEV" "$PHONEAPP" || log "phone install failed"
-    sleep 25
-    xcrun simctl listapps "$WATCH" 2>/dev/null | grep -q works.rainn.tilecam.watchkitapp \
-      && log "watch app arrived through the pair" \
-      || { log "installing watch app directly"; xcrun simctl install "$WATCH" "$APPDIR"; }
-    xcrun simctl spawn "$WATCH" defaults write works.rainn.tilecam.watchkitapp watchUnlocked -bool YES || true
-    xcrun simctl launch "$WATCH" works.rainn.tilecam.watchkitapp || log "watch launch failed"
+    xcrun simctl install "$WATCH" "$APPDIR" || { log "watch install failed"; exit 1; }
     mkdir -p "$OUT/watch-shots"
-    ( i=0; while [ ! -f "$OUT/stop" ]; do
-        i=$((i+1)); f=$(printf "%s/watch-shots/w%04d-%s.png" "$OUT" "$i" "$(python3 -c 'import time;print(int(time.time()))')")
-        xcrun simctl io "$WATCH" screenshot "$f" >/dev/null 2>&1
-        sleep 1
-      done ) &
-    LOOP=$!
-    # Watch recording too, for a possible Watch clip in the previews.
-    xcrun simctl io "$WATCH" recordVideo --codec=h264 --force "$OUT/watch-raw.mov" 2> "$OUT/watch-raw.mov.log" &
-    WREC=$!
-    sleep 3
-    runtest testWatchRelay watch
-    touch "$OUT/stop"; wait "$LOOP" 2>/dev/null
-    kill -INT "$WREC" 2>/dev/null; wait "$WREC" 2>/dev/null
+    BUNDLE=works.rainn.tilecam.watchkitapp
+    # scene <name> <seconds> [launch args...]
+    scene() {
+      local name="$1" wait="$2"; shift 2
+      xcrun simctl terminate "$WATCH" "$BUNDLE" 2>/dev/null || true
+      xcrun simctl launch "$WATCH" "$BUNDLE" -uiTestDemoFeed YES -watchUnlocked YES "$@" \
+        || log "launch failed: $name"
+      sleep "$wait"
+      xcrun simctl io "$WATCH" screenshot "$OUT/watch-shots/$name.png" >/dev/null 2>&1 \
+        && log "shot $name" || log "shot failed: $name"
+    }
+    # Camera list, two cameras showing on the iPhone.
+    scene watch-list 12 -uiTestDemoOnPhone porch,rabbits
+    # Single cameras, zoomed onto their subject as if sent from a pinched tile.
+    scene watch-rabbits 14 -uiTestDemoCamera rabbits -uiTestDemoZoom 2.0 -uiTestDemoCenterX 0.66 -uiTestDemoCenterY 0.42
+    scene watch-garden 14 -uiTestDemoCamera garden -uiTestDemoZoom 1.6 -uiTestDemoCenterX 0.48 -uiTestDemoCenterY 0.5
+    scene watch-porch 14 -uiTestDemoCamera porch -uiTestDemoZoom 1.5 -uiTestDemoCenterX 0.45 -uiTestDemoCenterY 0.5
+    scene watch-driveway 14 -uiTestDemoCamera driveway -uiTestDemoZoom 1.4 -uiTestDemoCenterX 0.32 -uiTestDemoCenterY 0.55
+    scene watch-barn 14 -uiTestDemoCamera barn -uiTestDemoZoom 1.4 -uiTestDemoCenterX 0.52 -uiTestDemoCenterY 0.62
     ;;
 esac
 

@@ -10,8 +10,8 @@ import XCTest
 ///   - `testPreview` plays the preview storyboard while the workflow records the
 ///     simulator screen; it writes `mark <name> <unix time>` lines to
 ///     `TILECAM_CAPTURE_MARKS` so the edit can find each beat.
-///   - `testWatchRelay` sends cameras to the paired Apple Watch simulator while the
-///     workflow takes Watch screenshots.
+///   - `testWatchPhone` shoots the iPhone half of the Watch story. The Watch
+///     screens come from the Watch app's debug-only demo feed, not from a test.
 ///
 /// Only the demo server's six sample clips are ever shown. Never point this at a
 /// home server.
@@ -29,7 +29,6 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     private var deepZoom: [String: CGFloat] = ["rabbits": 1.8, "garden": 2.4]
     private var pinchCam = "driveway"        // preview: a real pinch from fit to fill
     private var closerCam = "rabbits"        // preview: then pinch in closer
-    private var watchSends = ["porch", "rabbits", "garden", "driveway"]
 
     private var env: [String: String] { ProcessInfo.processInfo.environment }
     private var isPad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
@@ -57,7 +56,6 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         print("remapping clips: \(map)")
         cameras = cameras.map(m); four = four.map(m); two = two.map(m)
         motionCam = m(motionCam); singleCam = m(singleCam); pinchCam = m(pinchCam); closerCam = m(closerCam)
-        watchSends = watchSends.map(m)
         deepZoom = Dictionary(uniqueKeysWithValues: deepZoom.map { (m($0.key), $0.value) })
         subject = Dictionary(uniqueKeysWithValues: subject.map { (m($0.key), $0.value) })
     }
@@ -453,35 +451,19 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         app.terminate()
     }
 
-    // MARK: - Apple Watch relay
+    // MARK: - Apple Watch, iPhone side
 
-    /// Sends cameras to the paired Watch simulator, pausing on each so the workflow's
-    /// Watch screenshot loop catches it. Each camera gets its own launch with one
-    /// tile: with several tiles playing, the simulator answers UI lookups too slowly.
-    func testWatchRelay() {
-        // The Watch's camera list: four cameras on the iPhone, no lookups needed.
-        var app = launch(streams: four)
+    /// The iPhone half of the Watch story: one camera filled and zoomed onto
+    /// its subject, controls showing, with the Send to Apple Watch button.
+    /// The Watch screens themselves come from the Watch app's demo feed.
+    func testWatchPhone() {
         XCUIDevice.shared.orientation = .portrait
-        Thread.sleep(forTimeInterval: 25)
-        mark("watch-list")
-        Thread.sleep(forTimeInterval: 8)
-
-        for name in watchSends {
-            app = launchFilled(streams: [name], focus: subject,
-                               extraZoom: name == watchSends[2] ? [name: 1.6] : [:])
-            Thread.sleep(forTimeInterval: 2)
-            let send = app.buttons["Send to Apple Watch"]
-            chrome(app, true, tapOn: name)
-            if send.waitForExistence(timeout: 8) {
-                send.tap()
-                mark("watch-\(name)")
-                snap("watch-phone-\(name)")
-                Thread.sleep(forTimeInterval: 12)
-            } else {
-                mark("watch-\(name)-nobutton")
-            }
+        let name = closerCam
+        let app = launchFilled(streams: [name], focus: subject, extraZoom: [name: 1.3])
+        Thread.sleep(forTimeInterval: 3)
+        chrome(app, true, tapOn: name)
+        if app.buttons["Send to Apple Watch"].waitForExistence(timeout: 8) {
+            snap("watch-phone-\(name)")
         }
-        mark("end")
-        app.terminate()
     }
 }

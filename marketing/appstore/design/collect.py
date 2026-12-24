@@ -4,8 +4,7 @@
     python3 collect.py <dir with capture-iphone, capture-ipad, capture-watch>
 
 - Screenshot attachments are renamed to the name the UI test gave them.
-- Watch screenshots are picked by time: for each `watch-<camera>` mark, the last
-  Watch frame taken before the next mark (the relayed picture has settled by then).
+- Watch screenshots arrive named (one demo feed launch per screen) and are copied.
 - Preview recordings and marks are copied as they are.
 """
 import json, os, re, shutil, sys
@@ -54,28 +53,9 @@ for dev in ("iphone", "ipad", "watch"):
         if f.startswith(("preview-raw", "marks-")) or f.endswith(".mov"):
             shutil.copy(os.path.join(src, f), os.path.join(dst, f))
     if dev == "watch":
-        # The iPhone half of the Watch job goes with the iPhone shots.
-        for f in os.listdir(dst):
-            if f.startswith("watch-phone-"):
-                shutil.copy(os.path.join(dst, f), os.path.join(root, "iphone", f)) if os.path.isdir(os.path.join(root, "iphone")) else None
-        marks = []
-        mp = os.path.join(src, "marks-watch.txt")
-        if os.path.exists(mp):
-            for line in open(mp):
-                _, name, t = line.split()
-                marks.append((name, float(t)))
-        shots = []
+        # The Watch job shoots finished, named screens (demo feed, one launch each).
         sd = os.path.join(src, "watch-shots")
         for f in sorted(os.listdir(sd)) if os.path.isdir(sd) else []:
-            m = re.match(r"w\d+-(\d+)\.png", f)
-            if m and os.path.getsize(os.path.join(sd, f)) > 0:
-                shots.append((int(m.group(1)), f))
-        for i, (name, t) in enumerate(marks):
-            if name == "end" or name.endswith("nobutton"):
-                continue
-            nxt = marks[i + 1][1] if i + 1 < len(marks) else t + 10
-            pick = [f for (ts, f) in shots if t + 2 <= ts <= nxt - 0.5]
-            if pick:
-                out = name.replace("watch-", "watch-") + ".png"
-                shutil.copy(os.path.join(sd, pick[-1]), os.path.join(dst, out))
-                print("  picked", pick[-1], "->", out)
+            if f.endswith(".png") and os.path.getsize(os.path.join(sd, f)) > 0:
+                shutil.copy(os.path.join(sd, f), os.path.join(dst, f))
+                print("  ", f)
