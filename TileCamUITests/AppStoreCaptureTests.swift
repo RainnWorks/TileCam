@@ -69,6 +69,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             "-uiTestServerURL", env["TILECAM_TEST_SERVER"] ?? Self.demoServer,
             "-uiTestStreams", streams.joined(separator: ","),
             "-uiTestForceWatchUnlock", "YES",
+            // Controls stay up until a tap hides them: with tiles playing, finding a
+            // button can take longer than the app's 4 second auto-hide.
+            "-uiTestKeepControls", "YES",
         ] + extra
         // The app ignores an empty -uiTestStreams and restores the last selection.
         // An empty array in the argument domain really starts with no cameras.
@@ -104,10 +107,11 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         streams: [String],
         focus: [String: (x: CGFloat, y: CGFloat)] = [:],
         extraZoom: [String: CGFloat] = [:],
-        unzoomed: Set<String> = []
+        unzoomed: Set<String> = [],
+        extra: [String] = []
     ) -> XCUIApplication {
         let states = measureFill(streams: streams, focus: focus, extraZoom: extraZoom, unzoomed: unzoomed)
-        let app = launch(streams: streams, extra: ["-streamViewStates", statesArg(states)])
+        let app = launch(streams: streams, extra: ["-streamViewStates", statesArg(states)] + extra)
         orient()
         if !waitPlaying(app, streams) { unstick(app, streams) }
         return app
@@ -379,29 +383,20 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         let states = measureFill(streams: cameras, focus: subject, unzoomed: [pinchCam])
         let app = launch(streams: [], extra: ["-streamViewStates", statesArg(states)])
         orient()
+        // Beat 1: tap names, tiles fill the grid one by one. The name bar moves
+        // once the first camera is on, so read the rest of the names after that,
+        // then tap by position at an even pace.
         let firstToken = app.buttons[label(cameras[0])]
         _ = firstToken.waitForExistence(timeout: 15)
-        // Take the first connection after launch (the one that can stick) off
-        // camera: add the last clip, let it connect, remove it.
-        let warm = app.buttons[label(cameras.last!)]
-        if warm.waitForExistence(timeout: 5), let at = center(warm) {
-            tapPoint(app, at)
-            _ = tile(app, cameras.last!).waitForExistence(timeout: 30)
-            chrome(app, true, tapOn: cameras.last!)
-            tapPoint(app, at)
-        }
-        Thread.sleep(forTimeInterval: 2.5)
-
-        // Beat 1: tap names, tiles fill the grid one by one. Read where each name
-        // sits while the app is idle, then tap by position at an even pace.
-        var spots: [CGPoint] = []
-        for name in cameras {
-            let token = app.buttons[label(name)]
-            if token.waitForExistence(timeout: 5), let at = center(token) {
-                spots.append(at)
-            }
-        }
+        let firstAt = center(firstToken)
         mark("grid-start")
+        if let p = firstAt { tapPoint(app, p) } else { firstToken.tap() }
+        Thread.sleep(forTimeInterval: 0.7)
+        var spots: [CGPoint] = []
+        for name in cameras.dropFirst() {
+            let token = app.buttons[label(name)]
+            if token.waitForExistence(timeout: 5), let at = center(token) { spots.append(at) }
+        }
         for p in spots {
             tapPoint(app, p)
             Thread.sleep(forTimeInterval: 0.7)
@@ -436,14 +431,12 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         cycleMotion(app, motionCam, times: 1)   // back to off
         mark("motion-end")
         chrome(app, false, tapOn: cameras[0])
-        Thread.sleep(forTimeInterval: 1)
 
         // Picture in Picture does not start in the simulator, so the preview ends on
         // the calm grid instead.
-        Thread.sleep(forTimeInterval: 3)
+        Thread.sleep(forTimeInterval: 4)
         mark("end")
-        Thread.sleep(forTimeInterval: 1)
-        app.terminate()
+        Thread.sleep(forTimeInterval: 2)
     }
 
     // MARK: - Apple Watch, iPhone side
@@ -454,7 +447,8 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     func testWatchPhone() {
         XCUIDevice.shared.orientation = .portrait
         let name = closerCam
-        let app = launchFilled(streams: [name], focus: subject, extraZoom: [name: 1.3])
+        let app = launchFilled(streams: [name], focus: subject, extraZoom: [name: 1.3],
+                               extra: ["-uiTestForceWatchUI", "YES"])
         Thread.sleep(forTimeInterval: 3)
         chrome(app, true, tapOn: name)
         if app.buttons["Send to Apple Watch"].waitForExistence(timeout: 8) {
