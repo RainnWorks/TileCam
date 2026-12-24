@@ -91,17 +91,26 @@ data class ViewTransform(val scale: Float = 1f, val tx: Float = 0f, val ty: Floa
     }
 }
 
-/** Saved per-camera view, sanitised like the Apple StreamViewState. */
+/**
+ * Saved per-camera view. Pan is kept as a fraction of the tile's size, so a view saved in
+ * a big tile still frames the same spot in a smaller one (Picture in Picture, rotation).
+ */
 data class StreamViewState(val zoom: Double = 1.0, val panX: Double = 0.0, val panY: Double = 0.0) {
     fun sanitized(): StreamViewState {
         if (!zoom.isFinite() || !panX.isFinite() || !panY.isFinite()) return StreamViewState()
         return copy(zoom = zoom.coerceIn(1.0, ViewTransform.MAX_ZOOM.toDouble()))
     }
 
-    fun toTransform(): ViewTransform =
-        if (zoom <= 1.0) ViewTransform() else ViewTransform(zoom.toFloat(), panX.toFloat(), panY.toFloat())
+    /** The transform in pixels for a tile of [width] x [height]. */
+    fun toTransform(width: Float, height: Float): ViewTransform =
+        if (zoom <= 1.0) ViewTransform()
+        else ViewTransform(zoom.toFloat(), (panX * width).toFloat(), (panY * height).toFloat())
 
     companion object {
-        fun of(t: ViewTransform) = StreamViewState(t.scale.toDouble(), t.tx.toDouble(), t.ty.toDouble())
+        fun of(t: ViewTransform, width: Float, height: Float) = StreamViewState(
+            t.scale.toDouble(),
+            if (width > 0) (t.tx / width).toDouble() else 0.0,
+            if (height > 0) (t.ty / height).toDouble() else 0.0,
+        )
     }
 }

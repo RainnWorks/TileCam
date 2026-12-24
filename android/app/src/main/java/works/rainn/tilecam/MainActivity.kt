@@ -20,6 +20,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import works.rainn.tilecam.ui.TileCamScreen
 import works.rainn.tilecam.ui.TileCamTheme
@@ -100,6 +101,19 @@ class MainActivity : ComponentActivity() {
     override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPip = isInPictureInPictureMode
+        // Closing the PiP window: Android stops the activity while it is still in PiP, then
+        // leaves PiP. Stopped and out of PiP means the user closed it: stop the streams.
+        if (!isInPictureInPictureMode && lifecycle.currentState == Lifecycle.State.CREATED) {
+            stopStreamsUnlessBackgroundAudio()
+        }
+    }
+
+    private fun stopStreamsUnlessBackgroundAudio() {
+        if (vm.settings.backgroundAudioEnabled && vm.isStreaming) {
+            BackgroundAudioService.start(this)
+        } else {
+            vm.suspendAll()
+        }
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {

@@ -62,7 +62,15 @@ class LogicTest {
     @Test fun savedViewIsSanitised() {
         assertEquals(StreamViewState(), StreamViewState(Double.NaN, 0.0, 0.0).sanitized())
         assertEquals(20.0, StreamViewState(99.0, 1.0, 1.0).sanitized().zoom, 0.0)
-        assertTrue(StreamViewState(1.0, 50.0, 50.0).toTransform().isIdentity)
+        assertTrue(StreamViewState(1.0, 0.5, 0.5).toTransform(400f, 300f).isIdentity)
+    }
+
+    @Test fun savedViewScalesWithTheTile() {
+        val big = ViewTransform(2f, -200f, -150f)
+        val saved = StreamViewState.of(big, 400f, 300f)
+        assertEquals(-0.5, saved.panX, 1e-6)
+        val small = saved.toTransform(200f, 150f)
+        assertEquals(ViewTransform(2f, -100f, -75f), small)
     }
 
     @Test fun displayNamesUseSpaces() {

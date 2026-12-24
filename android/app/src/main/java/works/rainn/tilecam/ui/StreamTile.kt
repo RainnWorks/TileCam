@@ -92,7 +92,7 @@ fun StreamTile(
     modifier: Modifier = Modifier,
 ) {
     val haptics = LocalHapticFeedback.current
-    var transform by remember(name) { mutableStateOf(settings.loadViewState(name).toTransform()) }
+    var transform by remember(name) { mutableStateOf(ViewTransform()) }
     var tileWidth by remember { mutableFloatStateOf(0f) }
     var tileHeight by remember { mutableFloatStateOf(0f) }
     var videoAspect by remember { mutableFloatStateOf(0f) }
@@ -117,16 +117,15 @@ fun StreamTile(
         }
     }
 
-    fun persist(t: ViewTransform) = settings.saveViewState(name, StreamViewState.of(t))
+    fun persist(t: ViewTransform) {
+        if (tileWidth > 0 && tileHeight > 0) settings.saveViewState(name, StreamViewState.of(t, tileWidth, tileHeight))
+    }
 
-    // Once the real size is known, pull a saved zoom that no longer fits back on screen.
+    // The saved view is in fractions of the tile: apply it once the size is known, and again
+    // whenever the tile changes size (rotation, Picture in Picture), then keep it on screen.
     LaunchedEffect(tileWidth, tileHeight) {
         if (tileWidth > 0 && tileHeight > 0) {
-            val healed = transform.limited(tileWidth, tileHeight)
-            if (healed != transform) {
-                transform = healed
-                persist(healed)
-            }
+            transform = settings.loadViewState(name).toTransform(tileWidth, tileHeight).limited(tileWidth, tileHeight)
         }
     }
 
