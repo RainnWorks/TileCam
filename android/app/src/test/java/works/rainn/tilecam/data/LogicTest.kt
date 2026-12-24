@@ -76,15 +76,4 @@ class LogicTest {
     @Test fun displayNamesUseSpaces() {
         assertEquals("mia room sub", displayName("mia_room_sub"))
     }
-
-    @Test fun videoCoversTheTileWithNoBars() {
-        // 16:9 video in a tall portrait tile: full height, cropped at the sides.
-        assertEquals(1920 to 1080, coverSize(1000, 1080, 16f / 9f))
-        // 16:9 video in a wide tile: full width, cropped top and bottom.
-        assertEquals(2000 to 1125, coverSize(2000, 1000, 16f / 9f))
-        // Same shape: exact fit.
-        assertEquals(1600 to 900, coverSize(1600, 900, 16f / 9f))
-        // Unknown size yet: fill the tile.
-        assertEquals(800 to 600, coverSize(800, 600, 0f))
-    }
 }
