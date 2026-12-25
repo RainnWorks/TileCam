@@ -49,7 +49,7 @@ iap_n, iap_d = read("iap_display_name.txt"), read("iap_description.txt")
 icon = jpeg(os.path.join(A, "..", "..", "assets", "icon-1024.png"), 240, 90)
 
 videos = []
-for f, w, label in [("iphone-6.9-preview.mp4", 443, "iPhone 6.9\" preview"), ("ipad-13-preview.mp4", 800, "iPad 13\" preview")]:
+for f, w, label in [("iphone-6.9-preview.mp4", 444, "iPhone 6.9\" preview"), ("ipad-13-preview.mp4", 800, "iPad 13\" preview")]:
     p = os.path.join(A, "previews", f)
     if os.path.exists(p):
         poster = p.replace(".mp4", "-poster.png")
@@ -136,7 +136,8 @@ code {{ font: 14px ui-monospace, monospace; word-break: break-all; color: #fffff
 <li>Only the six demo clips appear, from tilecam-demo.thenairn.com.</li>
 <li>The website says "two-way audio"; the app is listen only, so the store copy says listen only.</li>
 <li>No Mac in this copy until the Mac app ships.</li>
-<li>Nothing is uploaded to App Store Connect yet.</li>
+<li>Picture in Picture is not shown: the simulator cannot start it.</li>
+<li>On your yes, these replace all iPhone and iPad screenshots in App Store Connect and add the Watch set. Nothing is uploaded yet.</li>
 </ul>
 </main></body></html>"""
 open(OUT, "w").write(page)
