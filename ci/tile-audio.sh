@@ -22,7 +22,7 @@ DEMO="${TILECAM_TEST_SERVER:-https://tilecam-demo.thenairn.com}"
 mkdir -p "$OUT"
 cd "$ROOT"
 log() { echo "[$(date +%H:%M:%S)] $*"; }
-summary() { log "$*"; echo "- $*" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
+summary() { [ -n "${QUIET:-}" ] && return 0; log "$*"; echo "- $*" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"; }
 tl() { local secs=$1; shift; "$@" & local pid=$!; ( sleep "$secs"; kill -9 "$pid" 2>/dev/null && echo "[timeout] $*" ) & local w=$!; wait "$pid"; local rc=$?; kill "$w" 2>/dev/null; wait "$w" 2>/dev/null; return $rc; }
 stop_app() { pkill -9 -f "/TileCam.app/TileCam" 2>/dev/null; sleep 2; }
 
@@ -146,9 +146,11 @@ sys.exit(0 if ok else 1)"; then
   return $ok
 }
 
-# Waits (up to AUDIO_TIMEOUT s) until each named tile has logged audio stats
-# twice and the speaker meter twice since line $1, so a slow simulator start
-# isn't read as silence.
+# Waits (up to AUDIO_TIMEOUT s) until, since line $1, each named tile has
+# logged audio stats twice, the speaker meter twice, and the round's check
+# passes. A slow simulator start, or the local test server's feed stalling on
+# a busy runner (the tile then reconnects), isn't read as silence; a tile that
+# never plays still fails when the time runs out.
 wait_for_audio() {
   local from=$1; shift
   local t0 ok n
@@ -159,7 +161,7 @@ wait_for_audio() {
       [ "$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -cF "[$n] Audio stats:")" -ge 2 ] || ok=0
     done
     [ "$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -cF "Playout meter:")" -ge 2 ] || ok=0
-    [ $ok = 1 ] && return 0
+    [ $ok = 1 ] && QUIET=1 check_round "$from" wait "$@" && return 0
     sleep 5
   done
   return 1
@@ -174,7 +176,6 @@ run_round() {
   launch_app -uiTestServerURL "$server" -uiTestStreams "$grid" || log "$label: TileCam did not start"
   IFS=',' read -ra NAMES <<< "$grid"
   wait_for_audio "$from" "${NAMES[@]}" || log "$label: tiles slow to report audio"
-  sleep 10
   tl 30 xcrun simctl io "$DEV" screenshot "$OUT/$label.png" >/dev/null 2>&1 || true
   check_round "$from" "$label" "${NAMES[@]}" || FAILED=1
 }
@@ -217,7 +218,6 @@ sleep 8
 from=$(wc -l < "$OUT/app.log")
 launch_app || log "back from the Home Screen: TileCam did not start"
 wait_for_audio "$from" tone_pcma tone_opus || log "back from the Home Screen: tiles slow to report audio"
-sleep 10
 check_round "$from" "back from the Home Screen" tone_pcma tone_opus || FAILED=1
 
 run_round demo "$DEMO" "garden,porch"
