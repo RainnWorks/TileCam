@@ -1,0 +1,3 @@
+# Optional: limit a capture run to some tests per device. One line per device:
+#   <iphone|ipad> <test> [<test> ...]
+# No line for a device means every test. Empty this file for a full run.

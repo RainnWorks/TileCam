@@ -1,25 +1,45 @@
-Every camera, tiled. On every Apple device.
+Every camera you own, live in one calm grid. On iPhone, iPad and Apple Watch.
 
-TileCam pulls all your cameras into one calm grid that looks and feels like an Apple app — not a security panel. Point your own go2rtc server at whatever cameras you already own and watch them all at once on iPhone, iPad, Mac, and Apple Watch.
+TileCam connects to your own go2rtc server and shows all your cameras at once. Pinch any tile to frame it your way. No cloud, no account, no subscription: video goes straight from your server to your screen.
 
-WORKS WITH THE CAMERAS YOU HAVE
-Tapo, Reolink, UniFi, Amcrest, Hikvision — or any ONVIF / RTSP camera. If go2rtc can see it, TileCam can tile it. Mix a €200 pro camera with an €18 budget one; it all lands in the same grid.
+ONE GRID FOR EVERY CAMERA
+Tap a camera to add it. The grid reflows to fit: one camera full screen, four in a 2×2, or as many as you have. Every tile is live, and the grid stays quiet and out of the way.
 
-YOUR VIDEO, YOUR NETWORK
-TileCam connects to your own go2rtc server over WebRTC. Your footage never leaves your network and nothing is routed through us. Block a cheap camera from the internet and still watch it beautifully.
+FRAME EVERY CAMERA YOUR WAY
+Pinch any tile to zoom in until the picture fills it, or go closer to read a label, check a face or watch the cot. Drag to pan. TileCam keeps each camera's framing, so it is there next time, in Picture in Picture, and on Apple Watch.
 
-ONE GRID, NOT FIVE APPS
-• Tile them all — an adaptive grid that reflows to fit: one full-screen, four in a 2×2, however many you point it at.
-• Zoom & pan — pinch into any live feed to read a label, check a face, or watch the cot. It remembers where you left each one.
-• Motion visualization — spot subtle movement at a glance with a breathing magnifier, directional motion flow, and an intensity heatmap, right on the feed.
-• Picture-in-Picture — float a camera in the corner and keep half an eye on it while you do everything else.
-• Live audio — listen to any camera that has a microphone, with per-stream mute and clean level metering.
-• Everywhere you are — iPhone, iPad, and Mac, the same calm grid, in sync.
+SEE MOVEMENT YOU WOULD MISS
+Turn on motion view for any tile. Breathing makes small movements larger. Motion Flow shows which way things move. Heat Map shows where. Useful for a sleeping baby, a quiet yard or a pet that has gone still.
+
+THE WHOLE GRID IN PICTURE IN PICTURE
+Leave TileCam and your cameras keep playing in a small floating window, still tiled, still live. Move it to any corner while you use other apps.
+
+LISTEN IN
+Hear any camera with a microphone. Mute each one on its own with a long press, or mute them all at once.
 
 ON YOUR WRIST
-Raise your Apple Watch for a live look at any camera — the cot, the front door, the driveway — without reaching for a phone. Your iPhone relays the feeds over Bluetooth to keep the Watch light on battery.
+Check the nursery from the kitchen. Open any camera on Apple Watch for a live, zoomable look, or send one there from its tile on iPhone. Your iPhone does the work and passes the picture and sound to your Watch, so the Watch stays light on battery. Lower your wrist and it pauses, keeps listening, or stays on, as you choose.
 
-FREE, WITH ONE OPTIONAL UNLOCK
-The iPhone, iPad, and Mac apps are completely free. The Apple Watch companion is a single one-time unlock — buy it once, keep it forever, shareable with Family Sharing. No subscriptions, ever.
+WORKS WITH THE CAMERAS YOU HAVE
+Tapo, Reolink, UniFi, Amcrest, Hikvision, or any ONVIF or RTSP camera. If go2rtc can read it, TileCam can show it. A pro camera and a budget camera with its internet access blocked sit side by side in the same grid.
 
-Requires your own go2rtc server (free, open-source). Dark mode only.
+PRIVATE BY DESIGN
+TileCam never talks to a camera maker's cloud, and nothing passes through us. It asks your go2rtc server for its streams and plays them over WebRTC on your own network. The app collects no data.
+
+MADE FOR LONG WATCHING
+Keep Screen Awake turns an old iPad into a camera wall. Dim Video makes night viewing easier on the eyes. Background Audio keeps the sound going when you switch apps.
+
+SET UP IN SECONDS
+Enter your server's address, tap Test, and TileCam shows how many streams it found. Tap Connect and pick your cameras.
+
+PRICING
+TileCam for iPhone and iPad is free. The Apple Watch app is one optional in-app purchase: pay once, keep it, and share it with your family through Family Sharing. No subscription, ever.
+
+WHAT YOU NEED
+• A go2rtc server (free and open source), on its own, inside Frigate, or as a Home Assistant add-on. TileCam cannot connect to cameras without it.
+• To watch away from home, your own route to the server, such as a VPN.
+• iOS 17 or later. Apple Watch needs watchOS 10 or later and its iPhone nearby.
+
+TileCam shows live video only. It does not record or send alerts, and audio is listen only.
+
+TileCam is made by RainnWorks, an independent studio in France. It is not affiliated with go2rtc.

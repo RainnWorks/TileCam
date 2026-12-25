@@ -45,7 +45,7 @@ Build the App Store .ipa
 [bundle exec] fastlane ios metadata
 ```
 
-Upload metadata + screenshots only (no binary, no submit)
+Upload metadata only (no binary, no screenshots, no submit)
 
 ### ios release
 
@@ -53,7 +53,7 @@ Upload metadata + screenshots only (no binary, no submit)
 [bundle exec] fastlane ios release
 ```
 
-Build + upload binary + metadata + screenshots to App Store Connect (does NOT submit)
+Build + upload binary + metadata to App Store Connect (no screenshots, does NOT submit)
 
 ### ios beta
 

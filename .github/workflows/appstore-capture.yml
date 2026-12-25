@@ -1,0 +1,93 @@
+name: App Store capture
+
+# Records raw App Store screenshots and app preview footage from the real app in
+# the simulator, against the public demo go2rtc server. The raw frames are then
+# composed into marketing images in marketing/appstore/ (see its README).
+# No signing, no secrets, no upload to App Store Connect.
+on:
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Targets, space separated (iphone ipad watch)"
+        default: "iphone ipad watch"
+  push:
+    paths:
+      - ".github/workflows/appstore-capture.yml"
+      - "marketing/appstore/capture/**"
+      - "TileCamUITests/AppStoreCaptureTests.swift"
+
+# No cancel-on-push: Apple Silicon runners can take a long time to come free, and
+# runs for different targets should not cancel each other.
+concurrency:
+  group: appstore-capture-${{ github.sha }}
+
+jobs:
+  # Picks the targets (a push runs those in marketing/appstore/capture/targets.txt)
+  # and a runner for each, so unwanted targets never wait for a Mac.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.m.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: m
+        run: |
+          targets="${{ inputs.targets }}"
+          [ -n "$targets" ] || targets="$(tr '\n' ' ' < marketing/appstore/capture/targets.txt)"
+          # iPhone and iPad need macos-26: the Intel simulator records 1-2 frames a
+          # second with six live tiles, and on macos-15 UI lookups time out. The Watch
+          # job only takes still screenshots of the demo feed, so Intel is enough,
+          # and Intel runners are the easiest to get.
+          python3 - "$targets" >> "$GITHUB_OUTPUT" <<'EOF'
+          import json, sys
+          runner = {"iphone": "macos-26", "ipad": "macos-26", "watch": "macos-15-intel"}
+          inc = [{"target": t, "runner": runner[t]} for t in sys.argv[1].split() if t in runner]
+          print("matrix=" + json.dumps({"include": inc}))
+          EOF
+
+  capture:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode with the iOS simulator SDK
+        run: |
+          set -euo pipefail
+          for xc in $(ls -d /Applications/Xcode*.app | sort -Vr); do
+            if DEVELOPER_DIR="$xc/Contents/Developer" xcodebuild -showsdks 2>/dev/null | grep -qi iphonesimulator; then
+              sudo xcode-select -s "$xc/Contents/Developer"; break
+            fi
+          done
+          xcodebuild -version
+          xcrun simctl list runtimes
+
+      - name: Install xcodegen
+        # The release zip, not Homebrew: brew update takes 10+ minutes on some runners.
+        run: |
+          curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Install ffmpeg (shrinks the raw recordings before upload)
+        # The Watch job records nothing.
+        if: matrix.target != 'watch'
+        timeout-minutes: 15
+        run: HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1 brew install ffmpeg || echo "no ffmpeg"
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Capture
+        run: bash marketing/appstore/capture/capture.sh ${{ matrix.target }}
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: capture-${{ matrix.target }}
+          path: build/capture/${{ matrix.target }}
+          retention-days: 14
