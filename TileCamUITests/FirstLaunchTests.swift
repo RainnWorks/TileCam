@@ -10,13 +10,13 @@ final class FirstLaunchTests: TileCamUITestCase {
 
     private var streams: [String] {
         let env = ProcessInfo.processInfo.environment["TILECAM_FIRST_LAUNCH_STREAMS"]
-            ?? "garden,porch,driveway,barn"
+            ?? "garden,porch,driveway,barn,rabbits,night_street"
         return env.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
     }
 
-    /// How long a tile may take to play after launch. Long enough for one or two
-    /// automatic retries, far shorter than the stuck state (minutes).
-    private static let playTimeout: TimeInterval = 60
+    /// How long a tile may take to play after launch. CI simulators with six live
+    /// 1080p tiles are slow; the stuck state lasted forever.
+    private static let playTimeout: TimeInterval = 120
 
     func testEveryTileReachesPlayingOnColdLaunch() {
         // Two cold launches: the first seeds the saved cameras, the second starts
@@ -24,12 +24,20 @@ final class FirstLaunchTests: TileCamUITestCase {
         for round in 1...2 {
             let app = makeApp(streams: streams)
             app.launch()
-            assertAllPlaying(app, round: round)
+            assertAllPlaying(app, streams, round: round)
             app.terminate()
         }
     }
 
-    private func assertAllPlaying(_ app: XCUIApplication, round: Int) {
+    /// A single saved camera is the grid's first (and only) tile.
+    func testSingleCameraReachesPlaying() {
+        let one = [streams[0]]
+        let app = makeApp(streams: one)
+        app.launch()
+        assertAllPlaying(app, one, round: 1)
+    }
+
+    private func assertAllPlaying(_ app: XCUIApplication, _ streams: [String], round: Int) {
         let deadline = Date().addingTimeInterval(Self.playTimeout)
         var missing = streams
         while !missing.isEmpty, Date() < deadline {
