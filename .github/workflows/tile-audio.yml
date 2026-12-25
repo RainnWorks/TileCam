@@ -1,0 +1,59 @@
+name: Tile audio
+
+# Launches TileCam on an iPad simulator and checks that tiles with an audio
+# track play sound, several at once: a local go2rtc with synthetic PCMA and
+# Opus tone cameras, then the public demo server. No signing, no secrets.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner image. macos-15-intel is the fallback when Apple Silicon runners are short of capacity."
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+          - macos-15-intel
+
+concurrency:
+  group: tile-audio-${{ github.ref }}-${{ inputs.runner || 'pr' }}
+  cancel-in-progress: true
+
+jobs:
+  tile-audio:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode with the iOS simulator SDK
+        run: |
+          set -euo pipefail
+          for xc in $(ls -d /Applications/Xcode*.app | sort -Vr); do
+            if DEVELOPER_DIR="$xc/Contents/Developer" xcodebuild -showsdks 2>/dev/null | grep -qi iphonesimulator; then
+              sudo xcode-select -s "$xc/Contents/Developer"; break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Install xcodegen
+        run: |
+          curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - run: xcodegen generate
+
+      - name: Tiles play sound
+        timeout-minutes: 45
+        run: bash ci/tile-audio.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tile-audio
+          path: |
+            build/tile-audio/*.log
+            build/tile-audio/*.png
+          retention-days: 14
