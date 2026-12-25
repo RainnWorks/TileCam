@@ -22,12 +22,12 @@ concurrency:
 
 jobs:
   tile-audio:
-    # Apple Silicon first; Intel too on pull requests, because macos-26 runners
-    # are often short of capacity.
+    # Intel on pull requests: macos-26 runners are so often short of capacity
+    # that GitHub cancels the job before it starts. Pick macos-26 by hand.
     strategy:
       fail-fast: false
       matrix:
-        runner: ${{ fromJSON(inputs.runner && format('["{0}"]', inputs.runner) || '["macos-26","macos-15-intel"]') }}
+        runner: ${{ fromJSON(inputs.runner && format('["{0}"]', inputs.runner) || '["macos-15-intel"]') }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
