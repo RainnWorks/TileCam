@@ -2,4 +2,4 @@
 #   <iphone|ipad> <test> [<test> ...]
 # No line for a device means every test. Empty this file for a full run.
 iphone testScreenA_Grid testScreenD_Motion
-ipad testScreenD_Motion
+ipad testScreenA_Grid testScreenB_ZoomGrid testScreenD_Motion testScreenF_Panels

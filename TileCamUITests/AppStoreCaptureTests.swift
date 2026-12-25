@@ -174,8 +174,14 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             // Scale anchors at the top left: content point p shows at p*z + t.
             var tx = f.width / 2 - fx * f.width * z
             var ty = f.height / 2 - fy * f.height * z
-            tx = min(max(tx, -f.width * (z - 1)), 0)
-            ty = min(max(ty, -f.height * (z - 1)), 0)
+            // Keep the video itself over the whole tile, not just the tile's view:
+            // aspect fit leaves the video in a band, so clamp to that band's edges.
+            let bw = r > va ? f.height * va : f.width
+            let bh = r < va ? f.width / va : f.height
+            let (left, right) = ((f.width - bw) / 2, (f.width + bw) / 2)
+            let (top, bottom) = ((f.height - bh) / 2, (f.height + bh) / 2)
+            tx = min(max(tx, f.width - right * z), -left * z)
+            ty = min(max(ty, f.height - bottom * z), -top * z)
             states[name] = ["zoom": Double(z), "panX": Double(tx), "panY": Double(ty)]
         }
         print("fill states: \(states)")
