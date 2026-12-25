@@ -273,18 +273,23 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         return true
     }
 
-    /// Taps a tile's motion button until its label shows `mode`.
+    /// Taps a tile's motion button until its label shows `mode`. The label sits on
+    /// a container as big as the tile, so tapping that element hits the middle of
+    /// the tile; tap the button itself, in the tile's top right corner, instead.
+    /// Use a tile in the bottom row, where no status bar pushes the button down.
     private func setMotion(_ app: XCUIApplication, _ name: String, to mode: String) -> Bool {
-        let button = app.otherElements["Stream: \(label(name))"].buttons.matching(
+        let cell = app.otherElements["Stream: \(label(name))"]
+        let state = cell.descendants(matching: .any).matching(
             NSPredicate(format: "label BEGINSWITH 'Motion visualization'")).firstMatch
         for _ in 0..<6 {
             chrome(app, true, tapOn: name)
-            guard button.waitForExistence(timeout: 5) else { continue }
-            if button.label.hasSuffix(mode) { return true }
-            button.tap()
+            guard state.waitForExistence(timeout: 5) else { continue }
+            if state.label.hasSuffix(mode) { return true }
+            guard let f = (try? cell.snapshot())?.frame, f.width > 60 else { continue }
+            tapPoint(app, CGPoint(x: f.maxX - 28, y: f.minY + 28))
             Thread.sleep(forTimeInterval: 0.8)
         }
-        return button.exists && button.label.hasSuffix(mode)
+        return state.exists && state.label.hasSuffix(mode)
     }
 
     // MARK: - Screenshots
@@ -325,16 +330,19 @@ final class AppStoreCaptureTests: TileCamUITestCase {
 
     /// 3. Motion view, every mode, on a four-camera grid.
     func testScreenD_Motion() {
-        let app = launchFilled(streams: four, focus: subject)
+        // The moving camera goes in the bottom row (see setMotion).
+        let order = [four[0], four[2], motionCam, four[3]].filter { four.contains($0) }
+        let streams = order.count == 4 && Set(order) == Set(four) ? order : four
+        let app = launchFilled(streams: streams, focus: subject)
         Thread.sleep(forTimeInterval: 2)
         // Breathing tints moving parts in cyan, the one that reads in a still.
         // Step the mode until the button says so (each tap: Off, Breathing,
         // Motion Flow, Heat Map), rather than counting taps.
         if setMotion(app, motionCam, to: "Breathing") {
             Thread.sleep(forTimeInterval: 5)
-            chrome(app, true, tapOn: four[0])
+            chrome(app, true, tapOn: streams[0])
             snap("03-motion-breathing-chrome")
-            chrome(app, false, tapOn: four[0])
+            chrome(app, false, tapOn: streams[0])
             Thread.sleep(forTimeInterval: 2)
             snap("03-motion-breathing")
         }
