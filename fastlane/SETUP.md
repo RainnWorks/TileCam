@@ -4,10 +4,10 @@
 doc and fastlane won't overwrite it.
 
 ## Lanes
-- `fastlane ios metadata` — push metadata + screenshots only (no binary, no submit)
+- `fastlane ios metadata` — push metadata only (screenshots live in marketing/appstore; no binary, no submit)
 - `fastlane ios build`    — build the App Store `.ipa`
 - `fastlane ios beta`     — build + upload to TestFlight
-- `fastlane ios release`  — build + upload binary + metadata + screenshots (no submit)
+- `fastlane ios release`  — build + upload binary + metadata (no screenshots, no submit)
 - `fastlane ios signing`  — install the App Store certificate + profiles on this Mac (`rw-apple sync tilecam`)
 
 Run locally through `rw-apple`, which supplies the App Store Connect key:

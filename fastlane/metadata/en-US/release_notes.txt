@@ -1,1 +1,1 @@
-First release of TileCam.
+First release. Every camera you own in one live grid, with zoom, motion view, Picture in Picture and an Apple Watch app.
