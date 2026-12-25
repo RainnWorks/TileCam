@@ -273,21 +273,31 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         return true
     }
 
-    /// Taps a tile's motion button until its label shows `mode`. The label sits on
-    /// a container as big as the tile, so tapping that element hits the middle of
-    /// the tile; tap the button itself, in the tile's top right corner, instead.
-    /// Use a tile in the bottom row, where no status bar pushes the button down.
+    /// Taps a tile's motion button until its label shows `mode`.
+    /// - The label sits on a container as big as the tile, so tapping that element
+    ///   hits the middle of the tile. Tap the button itself, in the tile's top right
+    ///   corner (its padding depends on the safe area, so try a few heights).
+    /// - The button exists only while the controls show, so it doubles as the check
+    ///   for that; `chrome()`'s probe can misread while tiles play.
     private func setMotion(_ app: XCUIApplication, _ name: String, to mode: String) -> Bool {
         let cell = app.otherElements["Stream: \(label(name))"]
         let state = cell.descendants(matching: .any).matching(
             NSPredicate(format: "label BEGINSWITH 'Motion visualization'")).firstMatch
-        for _ in 0..<6 {
-            chrome(app, true, tapOn: name)
-            guard state.waitForExistence(timeout: 5) else { continue }
+        guard let f = (try? cell.snapshot())?.frame, f.width > 80 else { return false }
+        let spots = [CGPoint(x: f.maxX - 30, y: f.minY + 30), CGPoint(x: f.maxX - 30, y: f.minY + 52),
+                     CGPoint(x: f.maxX - 34, y: f.minY + 74), CGPoint(x: f.maxX - 34, y: f.minY + 96)]
+        var i = 0
+        for _ in 0..<12 {
+            if !state.waitForExistence(timeout: 3) {
+                tapPoint(app, CGPoint(x: f.midX, y: f.midY))   // show the controls
+                Thread.sleep(forTimeInterval: 1)
+                continue
+            }
             if state.label.hasSuffix(mode) { return true }
-            guard let f = (try? cell.snapshot())?.frame, f.width > 60 else { continue }
-            tapPoint(app, CGPoint(x: f.maxX - 28, y: f.minY + 28))
-            Thread.sleep(forTimeInterval: 0.8)
+            tapPoint(app, spots[i % spots.count])
+            Thread.sleep(forTimeInterval: 1)
+            // A hit changes the mode and the controls stay; a miss hides them.
+            if !state.exists { i += 1 }
         }
         return state.exists && state.label.hasSuffix(mode)
     }
@@ -340,9 +350,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         // Motion Flow, Heat Map), rather than counting taps.
         if setMotion(app, motionCam, to: "Breathing") {
             Thread.sleep(forTimeInterval: 5)
-            chrome(app, true, tapOn: streams[0])
             snap("03-motion-breathing-chrome")
-            chrome(app, false, tapOn: streams[0])
+            // Hide the controls: tap the middle of another tile.
+            if let p = center(app.otherElements["Stream: \(label(streams[0]))"]) { tapPoint(app, p) }
             Thread.sleep(forTimeInterval: 2)
             snap("03-motion-breathing")
         }
