@@ -37,9 +37,11 @@ curl -sSL "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/
 chmod +x "$TOOLS/ffmpeg"
 export PATH="$TOOLS:$PATH"
 ffmpeg -hide_banner -version | head -n 1
-curl -sSL -o "$TOOLS/go2rtc.zip" "https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_mac_${ARCH}.zip"
-unzip -o -q "$TOOLS/go2rtc.zip" -d "$TOOLS"
+curl -sSL "https://github.com/AlexxIT/go2rtc/releases/download/v1.11.0/go2rtc_darwin_${ARCH}.tar.gz" | tar -xz -C "$TOOLS"
+G2=$(find "$TOOLS" -type f -name 'go2rtc*' ! -name '*.yaml' ! -name '*.log' | head -n 1)
+[ "$G2" = "$TOOLS/go2rtc" ] || mv "$G2" "$TOOLS/go2rtc"
 chmod +x "$TOOLS/go2rtc"
+"$TOOLS/go2rtc" -version || { log "go2rtc did not install"; exit 1; }
 
 # 20 s loops, made once: H.264 test pattern plus a tone.
 ffmpeg -hide_banner -loglevel error -y \
