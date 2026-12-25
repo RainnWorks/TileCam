@@ -342,11 +342,16 @@ final class AppState: ObservableObject {
         isGlobalAudioEnabled && !mutedStreamNames.contains(streamName)
     }
 
+    /// Mutes or unmutes one tile. Unmuting a tile while everything is muted
+    /// turns sound back on for that tile only: the others stay quiet.
     func toggleStreamMute(_ streamName: String) {
-        if mutedStreamNames.contains(streamName) {
-            mutedStreamNames.remove(streamName)
-        } else {
+        if isStreamAudioEnabled(streamName) {
             mutedStreamNames.insert(streamName)
+        } else if !isGlobalAudioEnabled {
+            mutedStreamNames = Set(selectedStreams.map(\.name)).subtracting([streamName])
+            isGlobalAudioEnabled = true
+        } else {
+            mutedStreamNames.remove(streamName)
         }
     }
 

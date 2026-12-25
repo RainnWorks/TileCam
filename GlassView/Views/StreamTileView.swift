@@ -312,6 +312,10 @@ struct StreamTileView: View {
 
                 Spacer()
 
+                if client.audioTrack != nil {
+                    muteButton
+                }
+
                 if PhoneSessionManager.shared.isWatchReachable {
                     Button {
                         let (zoom, cx, cy) = currentNormalizedViewport()
@@ -365,6 +369,27 @@ struct StreamTileView: View {
         .transition(.opacity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(stream.name.replacingOccurrences(of: "_", with: " ")), \(stateLabel)")
+    }
+
+    /// This tile's own sound on or off. Every unmuted tile plays at once.
+    private var muteButton: some View {
+        let audible = appState.isStreamAudioEnabled(stream.name)
+        return Button {
+            withAnimation(.smooth(duration: 0.2)) {
+                appState.toggleStreamMute(stream.name)
+            }
+            zoomHaptic.impactOccurred()
+        } label: {
+            Image(systemName: audible ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(audible ? .white.opacity(0.8) : .orange.opacity(0.8))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 28, height: 22)
+                .background(.black.opacity(0.4), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("tile-\(stream.name)-mute")
+        .accessibilityLabel(audible ? "Mute \(stream.name.replacingOccurrences(of: "_", with: " "))" : "Unmute \(stream.name.replacingOccurrences(of: "_", with: " "))")
     }
 
     /// Transform-independent escape hatch. Lives in the always-on-screen chrome (not on
