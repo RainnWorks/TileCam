@@ -262,18 +262,40 @@ class WebRtcClient(
     private fun startAudioLevelPolling() {
         audioLevelJob?.cancel()
         audioLevelJob = scope.launch {
+            var tick = 0
             while (isActive) {
                 delay(200)
                 val report = peerConnection?.awaitStats() ?: continue
                 var level = 0.0
+                var audioIn: org.webrtc.RTCStats? = null
                 for (s in report.statsMap.values) {
                     if (s.type == "inbound-rtp" && s.members["kind"] == "audio") {
+                        audioIn = s
                         level = maxOf(level, (s.members["audioLevel"] as? Number)?.toDouble() ?: 0.0)
                     }
                 }
                 audioLevel = level.toFloat()
+                // Every 5 s, log what this tile's sound is doing (CI's audio check reads it).
+                if (++tick % 25 == 0) logAudioStats(audioIn, report)
             }
         }
+    }
+
+    /** One line per tile: codec, packets in, samples played out, level, and whether it is unmuted. */
+    private fun logAudioStats(stats: org.webrtc.RTCStats?, report: RTCStatsReport) {
+        if (stats == null) {
+            Log.i(TAG, "[$streamName] Audio stats: no inbound audio")
+            return
+        }
+        val m = stats.members
+        val codec = (m["codecId"] as? String)?.let { report.statsMap[it]?.members?.get("mimeType") as? String } ?: "?"
+        val enabled = runCatching { audioTrack?.enabled() }.getOrNull() ?: false
+        Log.i(
+            TAG,
+            "[$streamName] Audio stats: codec=$codec packets=${m["packetsReceived"]} " +
+                "samples=${m["totalSamplesReceived"]} concealed=${m["concealedSamples"]} " +
+                "level=${m["audioLevel"] ?: 0} enabled=$enabled",
+        )
     }
 
     private fun tearDown() {
