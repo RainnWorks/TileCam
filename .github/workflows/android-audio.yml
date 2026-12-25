@@ -32,7 +32,7 @@ jobs:
           curl -sSL -o "$T/go2rtc" https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_linux_amd64
           chmod +x "$T/go2rtc"
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=15 -f lavfi -i sine=frequency=440:sample_rate=8000 -t 20 \
-            -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -g 15 -c:a pcm_alaw -ar 8000 -ac 1 "$T/tone_pcma.mkv"
+            -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -g 15 -af asetnsamples=n=800:p=0 -c:a pcm_alaw -ar 8000 -ac 1 "$T/tone_pcma.mkv"
           ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=size=640x360:rate=15 -f lavfi -i sine=frequency=880:sample_rate=48000 -t 20 \
             -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -g 15 -c:a libopus -ar 48000 -ac 2 "$T/tone_opus.mkv"
           printf '%s\n' \
@@ -41,7 +41,7 @@ jobs:
             'webrtc: { listen: ":8555" }' \
             'ffmpeg: { file: "-re -stream_loop -1 -i {input}" }' \
             'streams:' \
-            "  tone_pcma: \"ffmpeg:$T/tone_pcma.mkv#video=copy#audio=copy\"" \
+            "  tone_pcma: \"exec:ffmpeg -hide_banner -re -stream_loop -1 -i $T/tone_pcma.mkv -c copy -rtsp_transport tcp -f rtsp {output}\"" \
             "  tone_opus: \"ffmpeg:$T/tone_opus.mkv#video=copy#audio=copy\"" > "$T/go2rtc.yaml"
           nohup "$T/go2rtc" -config "$T/go2rtc.yaml" > "$T/go2rtc.log" 2>&1 &
           sleep 3
