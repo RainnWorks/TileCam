@@ -101,6 +101,19 @@ APP=$(find "$DD/Build/Products" -maxdepth 2 -name TileCam.app -path '*iphonesimu
 BUNDLE=works.rainn.tilecam
 tl 120 xcrun simctl install "$DEV" "$APP"
 
+# Launches TileCam (args passed through) and confirms its process is up. A cold
+# Intel simulator can let `simctl launch` time out without starting the app.
+launch_app() {
+  local i
+  for i in 1 2 3; do
+    tl 120 xcrun simctl launch "$DEV" "$BUNDLE" "$@" >/dev/null 2>&1
+    sleep 3
+    pgrep -f "/TileCam.app/TileCam" >/dev/null && return 0
+    log "launch attempt $i did not start TileCam, retrying"
+  done
+  return 1
+}
+
 # Reads the app log from line $1 on and checks each named tile and the meter.
 check_round() {
   local from=$1 label=$2; shift 2
@@ -158,7 +171,7 @@ run_round() {
   stop_app
   local from
   from=$(wc -l < "$OUT/app.log")
-  tl 60 xcrun simctl launch "$DEV" "$BUNDLE" -uiTestServerURL "$server" -uiTestStreams "$grid" >/dev/null
+  launch_app -uiTestServerURL "$server" -uiTestStreams "$grid" || log "$label: TileCam did not start"
   IFS=',' read -ra NAMES <<< "$grid"
   wait_for_audio "$from" "${NAMES[@]}" || log "$label: tiles slow to report audio"
   sleep 10
@@ -202,7 +215,7 @@ fi
 tl 30 xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null 2>&1 || true
 sleep 8
 from=$(wc -l < "$OUT/app.log")
-tl 60 xcrun simctl launch "$DEV" "$BUNDLE" >/dev/null
+launch_app || log "back from the Home Screen: TileCam did not start"
 wait_for_audio "$from" tone_pcma tone_opus || log "back from the Home Screen: tiles slow to report audio"
 sleep 10
 check_round "$from" "back from the Home Screen" tone_pcma tone_opus || FAILED=1
