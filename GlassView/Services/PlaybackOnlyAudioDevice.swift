@@ -17,6 +17,13 @@ private let log = Logger(subsystem: "works.rainn.tilecam", category: "AudioDevic
 /// it's running, so WebRTC never rebuilds playout and only a full app kill
 /// recovers audio. The observers below rebuild and restart the engine on those
 /// events. All engine state is mutated on `engineQueue` to stay consistent.
+///
+/// Notifications alone are not enough: iOS often sends an interruption's
+/// "began" without its "ended" (Siri, an alarm, a call, another app's sound),
+/// and an engine start can fail while the session is busy. WebRTC only asks for
+/// playout again when a new stream is added, so on a screen left open on its
+/// cameras the sound stayed off for good. While playout is wanted, a health
+/// check every few seconds rebuilds an engine that is stopped or not pulling.
 final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
     private var audioDelegate: RTCAudioDeviceDelegate?
     private var audioEngine: AVAudioEngine?
@@ -42,7 +49,19 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
     /// Measures what WebRTC hands the speaker, so the log shows whether sound
     /// is really playing (CI's tile audio check reads it).
     private let meter = PlayoutMeter()
-    private var meterTimer: DispatchSourceTimer?
+    /// Health check + meter log, on `engineQueue` (see `startHealthCheckLocked`).
+    private var healthTimer: DispatchSourceTimer?
+    private var healthTicks = 0
+    private var lastCallbackCount = 0
+    /// Consecutive failed rebuilds, to slow retries while the session is busy.
+    private var failedRebuilds = 0
+    /// True between WebRTC's startPlayout and stopPlayout (or a suspend): the
+    /// speaker should be live, so the health check keeps the engine running.
+    private var wantsPlayout = false
+    private var interruptedAt: Date?
+    /// 16-bit samples from WebRTC, converted to float for the engine. Written
+    /// only on the render thread.
+    private let scratch = PlayoutScratch(capacity: 4096)
 
     private let sampleRate: Double = 48000
     private let channels: Int = 1
@@ -99,38 +118,43 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
 
     func initializePlayout() -> Bool {
         log.info("initializePlayout")
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        do {
-            try session.setCategory(.playback, options: [.mixWithOthers])
-            try session.setPreferredSampleRate(sampleRate)
-            try session.setPreferredIOBufferDuration(ioDuration)
-            try session.setActive(true)
-        } catch {
-            log.error("session config failed: \(error.localizedDescription, privacy: .public)")
-            return false
-        }
-        #endif
+        // Best effort: a session that can't be set up right now (another app's
+        // audio, a call) must not refuse playout, or WebRTC gives up on it until
+        // the next camera connects. The health check activates it later.
+        configureSession()
         _isPlayoutInitialized = true
         return true
     }
 
     func startPlayout() -> Bool {
-        let ok = engineQueue.sync { buildAndStartEngineLocked() }
-        log.info("startPlayout -> \(ok)")
-        return ok
+        let ok = engineQueue.sync { () -> Bool in
+            wantsPlayout = true
+            failedRebuilds = 0
+            let ok = buildAndStartEngineLocked()
+            startHealthCheckLocked()
+            return ok
+        }
+        log.info("startPlayout (engine running: \(ok))")
+        // Accept playout even if the engine could not start yet: WebRTC then
+        // marks playout on, and the health check brings the engine up. Refusing
+        // here left WebRTC's playout off, so a later engine produced silence.
+        return true
     }
 
     func stopPlayout() -> Bool {
         log.info("stopPlayout")
-        engineQueue.sync { stopEngineLocked() }
+        engineQueue.sync {
+            wantsPlayout = false
+            stopHealthCheckLocked()
+            stopEngineLocked()
+        }
         return true
     }
 
     /// Public hook to recover playout after returning to the foreground, where
     /// no AVAudioSession/engine notification may have fired. Idempotent.
     func resumePlayoutIfNeeded() {
-        restartIfNeeded()
+        restartIfNeeded(fromForeground: true)
     }
 
     /// Stop the engine AND deactivate the shared audio session so iOS can
@@ -138,6 +162,8 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
     /// `resumePlayoutIfNeeded()` for the suspend direction. Idempotent.
     func suspendPlayout() {
         engineQueue.sync {
+            wantsPlayout = false
+            stopHealthCheckLocked()
             stopEngineLocked()
             #if os(iOS)
             do {
@@ -179,19 +205,48 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
 
         let engine = AVAudioEngine()
 
-        let format = AVAudioFormat(
-            commonFormat: .pcmFormatInt16,
-            sampleRate: sampleRate,
-            channels: AVAudioChannelCount(channels),
-            interleaved: true
-        )!
+        // The engine gets the standard format (32-bit float, mono). WebRTC
+        // writes 16-bit samples into `scratch`, converted here, so playout
+        // doesn't depend on the source node converting a 16-bit format itself.
+        let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: AVAudioChannelCount(channels))!
 
         let getPlayoutData = delegate.getPlayoutData
         let meter = self.meter
+        let scratch = self.scratch
         let srcNode = AVAudioSourceNode(format: format) { (_, timestamp, frameCountVal, audioBufferList) -> OSStatus in
-            var flags = AudioUnitRenderActionFlags()
-            let status = getPlayoutData(&flags, timestamp, 0, frameCountVal, audioBufferList)
-            meter.record(audioBufferList)
+            let out = UnsafeMutableAudioBufferListPointer(audioBufferList)
+            guard let first = out.first, let dst = first.mData?.assumingMemoryBound(to: Float.self) else {
+                return noErr
+            }
+            var status: OSStatus = noErr
+            var done = 0
+            let total = Int(frameCountVal)
+            var peak: Int16 = 0
+            while done < total {
+                let n = min(total - done, scratch.capacity)
+                var list = AudioBufferList(
+                    mNumberBuffers: 1,
+                    mBuffers: AudioBuffer(
+                        mNumberChannels: 1,
+                        mDataByteSize: UInt32(n * MemoryLayout<Int16>.size),
+                        mData: UnsafeMutableRawPointer(scratch.samples)
+                    )
+                )
+                var flags = AudioUnitRenderActionFlags()
+                status = getPlayoutData(&flags, timestamp, 0, UInt32(n), &list)
+                for i in 0..<n {
+                    let v = scratch.samples[i]
+                    dst[done + i] = Float(v) / 32768
+                    let a = v == .min ? Int16.max : abs(v)
+                    if a > peak { peak = a }
+                }
+                done += n
+            }
+            // Any further channel the engine asked for gets the same sound.
+            for extra in out.dropFirst() {
+                if let d = extra.mData { memcpy(d, dst, min(Int(extra.mDataByteSize), total * MemoryLayout<Float>.size)) }
+            }
+            meter.record(peak: peak)
             return status
         }
 
@@ -211,7 +266,6 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
 
         self.audioEngine = engine
         self.sourceNode = srcNode
-        startMeterLog()
         // Gate the flag on the actual engine state, never blindly true.
         _isPlaying = engine.isRunning
         log.info("playout engine started (running=\(engine.isRunning))")
@@ -219,8 +273,6 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
     }
 
     private func stopEngineLocked() {
-        meterTimer?.cancel()
-        meterTimer = nil
         audioEngine?.stop()
         if let node = sourceNode {
             audioEngine?.detach(node)
@@ -231,11 +283,14 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
     }
 
     /// Rebuild + restart the engine after an interruption / reset, if we're
-    /// supposed to be playing. Re-activates the session first.
-    private func restartIfNeeded() {
+    /// supposed to be playing. Re-activates the session first. Notifications
+    /// only restart wanted playout; the foreground always rebuilds, since
+    /// streams are about to reconnect.
+    private func restartIfNeeded(fromForeground: Bool = false) {
         engineQueue.async { [weak self] in
             guard let self else { return }
             guard self._isPlayoutInitialized else { return }
+            guard fromForeground || self.wantsPlayout else { return }
             #if os(iOS)
             do {
                 try AVAudioSession.sharedInstance().setActive(true)
@@ -252,27 +307,79 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
             // nil'd by stopEngineLocked).
             self.stopEngineLocked()
             self.buildAndStartEngineLocked()
+            self.wantsPlayout = true
+            self.startHealthCheckLocked()
         }
     }
 
-    /// Logs the playout meter every 5 seconds while the engine runs.
-    private func startMeterLog() {
-        meterTimer?.cancel()
+    private func configureSession() {
+        #if os(iOS)
+        let session = AVAudioSession.sharedInstance()
+        do {
+            try session.setCategory(.playback, options: [.mixWithOthers])
+            try? session.setPreferredSampleRate(sampleRate)
+            try? session.setPreferredIOBufferDuration(ioDuration)
+            try session.setActive(true)
+        } catch {
+            log.error("session config failed: \(error.localizedDescription, privacy: .public)")
+        }
+        #endif
+    }
+
+    /// Every 2.5 s while playout is wanted: if the engine is missing, stopped,
+    /// or has stopped pulling sound, set the session up again and rebuild it.
+    /// Every 5 s it also logs the playout meter.
+    private func startHealthCheckLocked() {
+        guard healthTimer == nil else { return }
+        lastCallbackCount = meter.callbackCount
         let timer = DispatchSource.makeTimerSource(queue: engineQueue)
-        timer.schedule(deadline: .now() + 5, repeating: 5)
-        timer.setEventHandler { [weak self] in
-            guard let self else { return }
-            let (callbacks, peak) = self.meter.take()
+        timer.schedule(deadline: .now() + 2.5, repeating: 2.5)
+        timer.setEventHandler { [weak self] in self?.healthTickLocked() }
+        timer.resume()
+        healthTimer = timer
+    }
+
+    private func stopHealthCheckLocked() {
+        healthTimer?.cancel()
+        healthTimer = nil
+    }
+
+    private func healthTickLocked() {
+        healthTicks += 1
+        let callbacks = meter.callbackCount
+        let pulled = callbacks - lastCallbackCount
+        lastCallbackCount = callbacks
+        let running = audioEngine?.isRunning ?? false
+
+        if healthTicks % 2 == 0 {
+            let peak = meter.takePeak()
             #if os(iOS)
             let session = AVAudioSession.sharedInstance()
             let route = session.currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
-            log.info("Playout meter: callbacks=\(callbacks) peak=\(peak) running=\(self.audioEngine?.isRunning ?? false) category=\(session.category.rawValue, privacy: .public) volume=\(session.outputVolume) route=\(route, privacy: .public)")
+            log.info("Playout meter: callbacks=\(pulled * 2) peak=\(peak) running=\(running) category=\(session.category.rawValue, privacy: .public) volume=\(session.outputVolume) route=\(route, privacy: .public)")
             #else
-            log.info("Playout meter: callbacks=\(callbacks) peak=\(peak) running=\(self.audioEngine?.isRunning ?? false)")
+            log.info("Playout meter: callbacks=\(pulled * 2) peak=\(peak) running=\(running)")
             #endif
         }
-        timer.resume()
-        meterTimer = timer
+
+        guard wantsPlayout, !(running && pulled > 0) else {
+            failedRebuilds = 0
+            return
+        }
+        // Give a fresh interruption a moment; its "ended" may still come.
+        if let at = interruptedAt, Date().timeIntervalSince(at) < 5 { return }
+        // While the session stays busy (a call), retry every 10 s, not 2.5 s.
+        if failedRebuilds >= 3, healthTicks % 4 != 0 { return }
+        log.warning("Playout stalled (engine running=\(running), callbacks=\(pulled)): rebuilding")
+        configureSession()
+        stopEngineLocked()
+        if buildAndStartEngineLocked() {
+            failedRebuilds = 0
+            interruptedAt = nil
+            lastCallbackCount = meter.callbackCount
+        } else {
+            failedRebuilds += 1
+        }
     }
 
     // MARK: - Observers
@@ -308,6 +415,9 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
                 self?.audioEngine?.stop()
                 // Honest flags: the engine is no longer running.
                 self?._isPlaying = false
+                // Playout is still wanted: if no "ended" comes, the health
+                // check restarts the engine.
+                self?.interruptedAt = Date()
             }
         case .ended:
             log.info("interruption ended — restarting engine")
@@ -342,35 +452,41 @@ final class PlaybackOnlyAudioDevice: NSObject, RTCAudioDevice {
 }
 
 /// Counts playout callbacks and keeps the loudest 16-bit sample WebRTC wrote,
-/// so the log can tell real sound from silence. Written on the audio render
-/// thread, read by the log timer.
+/// so the log (and the health check) can tell real sound from silence or a
+/// stalled engine. Written on the audio render thread.
 final class PlayoutMeter: @unchecked Sendable {
     private let lock = OSAllocatedUnfairLock(initialState: (callbacks: 0, peak: Int16(0)))
 
-    func record(_ list: UnsafeMutablePointer<AudioBufferList>) {
-        var peak: Int16 = 0
-        for buffer in UnsafeMutableAudioBufferListPointer(list) {
-            guard let data = buffer.mData else { continue }
-            let count = Int(buffer.mDataByteSize) / MemoryLayout<Int16>.size
-            let samples = data.assumingMemoryBound(to: Int16.self)
-            for i in 0..<count {
-                let v = samples[i]
-                let a = v == .min ? Int16.max : abs(v)
-                if a > peak { peak = a }
-            }
-        }
+    func record(peak: Int16) {
         lock.withLock { state in
-            state.callbacks += 1
+            state.callbacks &+= 1
             if peak > state.peak { state.peak = peak }
         }
     }
 
-    /// Returns the counts since the last call and resets them.
-    func take() -> (callbacks: Int, peak: Int16) {
+    /// Render callbacks since launch.
+    var callbackCount: Int { lock.withLock { $0.callbacks } }
+
+    /// The loudest sample since the last call, then resets it.
+    func takePeak() -> Int16 {
         lock.withLock { state in
-            let out = state
-            state = (0, 0)
-            return out
+            let peak = state.peak
+            state.peak = 0
+            return peak
         }
     }
+}
+
+/// A fixed buffer WebRTC writes 16-bit playout samples into.
+final class PlayoutScratch: @unchecked Sendable {
+    let capacity: Int
+    let samples: UnsafeMutablePointer<Int16>
+
+    init(capacity: Int) {
+        self.capacity = capacity
+        samples = .allocate(capacity: capacity)
+        samples.initialize(repeating: 0, count: capacity)
+    }
+
+    deinit { samples.deallocate() }
 }

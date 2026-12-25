@@ -147,11 +147,50 @@ run_round() {
   check_round "$from" "$label" "${NAMES[@]}" || FAILED=1
 }
 
+# The speaker meter from line $1 on: the last two lines must show sound.
+check_speaker() {
+  local from=$1 label=$2 meter
+  meter=$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -F "Playout meter:" | tail -n 2 | sed 's/.*Playout meter: //')
+  if [ "$(echo "$meter" | grep -c 'peak=[1-9]')" -ge 2 ]; then
+    summary "$label: speaker gets sound (meter: $(echo "$meter" | tail -n 1))"
+  else
+    summary "$label: speaker gets SILENCE (meter: $(echo "${meter:-no meter line}" | tr '\n' ' '))"
+    return 1
+  fi
+}
+
 run_round local "$LOCAL" "tone_pcma,tone_opus"
+
+# Same launch, still playing: an audio interruption that begins and never ends
+# (iOS does this after Siri, an alarm, a call or another app's sound). The
+# sound must come back on its own while the app stays open.
+from=$(wc -l < "$OUT/app.log")
+xcrun simctl spawn "$DEV" notifyutil -p works.rainn.tilecam.debug.interrupt
+sleep 4
+if tail -n +"$((from + 1))" "$OUT/app.log" | grep -qF "interruption began"; then
+  log "interruption posted"
+  sleep 25
+  from=$(wc -l < "$OUT/app.log")
+  sleep 12
+  check_speaker "$from" "interruption with no end" || FAILED=1
+else
+  summary "interruption with no end: the test hook did not fire"
+  FAILED=1
+fi
+
+# Leave the app (the simulator has no PiP, so live media is suspended) and
+# come back: the tiles reconnect and the sound must play again.
+tl 30 xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null 2>&1 || true
+sleep 8
+from=$(wc -l < "$OUT/app.log")
+tl 60 xcrun simctl launch "$DEV" "$BUNDLE" >/dev/null
+sleep "$WAIT"
+check_round "$from" "back from the Home Screen" tone_pcma tone_opus || FAILED=1
+
 run_round demo "$DEMO" "garden,porch"
 stop_app
 
 kill "$LOGPID" "$G2PID" 2>/dev/null || true
-grep -E "AudioDevice|AudioSession|Audio stats|Audio track|audio unavailable" "$OUT/app.log" | head -80
+grep -E "AudioDevice|AudioSession|Audio stats|Audio track|audio unavailable|interruption|stalled" "$OUT/app.log" | grep -v "Audio stats" | head -80
 log "app log: $(wc -l < "$OUT/app.log") lines"
 exit $FAILED

@@ -258,10 +258,19 @@ struct StreamTileView: View {
     @ViewBuilder
     private var audioIndicator: some View {
         Group {
-            if client.audioTrack != nil {
+            if client.audioTrack != nil && !appState.isStreamAudioEnabled(stream.name) {
+                // Muted: say so plainly, not with faint bars that look like quiet.
+                Image(systemName: "speaker.slash.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .padding(4)
+                    .background(.black.opacity(0.4), in: Circle())
+                    .transition(.opacity)
+                    .accessibilityLabel("Muted")
+            } else if client.audioTrack != nil {
                 AudioWaveformIndicator(
                     level: client.audioLevel,
-                    isMuted: !appState.isStreamAudioEnabled(stream.name)
+                    isMuted: false
                 )
             } else if client.audioUnavailable {
                 // Stream negotiated without a usable audio track. A small,
