@@ -29,8 +29,14 @@ stop_app() { pkill -9 -f "/TileCam.app/TileCam" 2>/dev/null; sleep 2; }
 # ---- Local go2rtc with two tone cameras ------------------------------------
 TOOLS="$ROOT/build/audio-tools"
 mkdir -p "$TOOLS"
-command -v ffmpeg >/dev/null || { log "installing ffmpeg"; brew install ffmpeg >/dev/null 2>&1 || HOMEBREW_NO_AUTO_UPDATE=1 brew install ffmpeg; }
 ARCH=$([ "$(uname -m)" = arm64 ] && echo arm64 || echo amd64)
+# A prebuilt static ffmpeg (with x264 and Opus): Homebrew builds it from source
+# on Intel runners, which takes longer than the whole job may.
+FFARCH=$([ "$ARCH" = arm64 ] && echo arm64 || echo x64)
+curl -sSL "https://github.com/eugeneware/ffmpeg-static/releases/download/b6.1.1/ffmpeg-darwin-${FFARCH}.gz" | gunzip > "$TOOLS/ffmpeg"
+chmod +x "$TOOLS/ffmpeg"
+export PATH="$TOOLS:$PATH"
+ffmpeg -hide_banner -version | head -n 1
 curl -sSL -o "$TOOLS/go2rtc.zip" "https://github.com/AlexxIT/go2rtc/releases/latest/download/go2rtc_mac_${ARCH}.zip"
 unzip -o -q "$TOOLS/go2rtc.zip" -d "$TOOLS"
 chmod +x "$TOOLS/go2rtc"
@@ -49,7 +55,7 @@ cat > "$TOOLS/go2rtc.yaml" <<EOF
 api: { listen: "127.0.0.1:1984" }
 rtsp: { listen: "127.0.0.1:8554" }
 webrtc: { listen: ":8555" }
-ffmpeg: { file: "-re -stream_loop -1 -i {input}" }
+ffmpeg: { bin: "$TOOLS/ffmpeg", file: "-re -stream_loop -1 -i {input}" }
 streams:
   tone_pcma: "ffmpeg:$TOOLS/tone_pcma.mkv#video=copy#audio=copy"
   tone_opus: "ffmpeg:$TOOLS/tone_opus.mkv#video=copy#audio=copy"
