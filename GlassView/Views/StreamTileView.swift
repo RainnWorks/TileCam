@@ -12,6 +12,10 @@ private struct ToggleUIKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
+private struct TileSafeAreaKey: EnvironmentKey {
+    static let defaultValue = EdgeInsets()
+}
+
 extension EnvironmentValues {
     var showUI: Bool {
         get { self[ShowUIKey.self] }
@@ -21,6 +25,12 @@ extension EnvironmentValues {
         get { self[ToggleUIKey.self] }
         set { self[ToggleUIKey.self] = newValue }
     }
+    /// The screen's safe area, for tile controls. The grid ignores the safe area,
+    /// so ContentView measures it and passes it down.
+    var tileSafeArea: EdgeInsets {
+        get { self[TileSafeAreaKey.self] }
+        set { self[TileSafeAreaKey.self] = newValue }
+    }
 }
 
 struct StreamTileView: View {
@@ -29,6 +39,7 @@ struct StreamTileView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.showUI) private var showUI
     @Environment(\.toggleUI) private var toggleUI
+    @Environment(\.tileSafeArea) private var insets
     @StateObject private var client: WebRTCClient
 
     @State private var transform: CGAffineTransform
@@ -56,7 +67,6 @@ struct StreamTileView: View {
     }
 
     var body: some View {
-        let _ = log.debug("[\(stream.name, privacy: .public)] body track=\(client.videoTrack != nil) ready=\(client.videoReady) ice=\(client.connectionState.rawValue)")
         ZStack {
             Color.black
                 .contentShape(Rectangle())
@@ -109,13 +119,11 @@ struct StreamTileView: View {
             if ready { appState.warmUpPiP() }
         }
         .task {
-            log.info("[\(stream.name, privacy: .public)] tile task start client=\(ObjectIdentifier(client).hashValue)")
             appState.activeClients[stream.name] = client
             appState.activeTransforms[stream.name] = transform
             client.connect()
         }
         .onDisappear {
-            log.info("[\(stream.name, privacy: .public)] tile disappear client=\(ObjectIdentifier(client).hashValue)")
             appState.activeClients.removeValue(forKey: stream.name)
             appState.activeTransforms.removeValue(forKey: stream.name)
             appState.activeContentSizes.removeValue(forKey: stream.name)
@@ -226,7 +234,6 @@ struct StreamTileView: View {
     @ViewBuilder
     private var motionToggle: some View {
         if showUI {
-            let insets = Self.windowSafeArea
             Button {
                 withAnimation(.smooth(duration: 0.2)) {
                     motionMode = motionMode.next
@@ -241,7 +248,7 @@ struct StreamTileView: View {
             .liquidGlassCircle()
             .contentShape(Rectangle())
             .padding(.top, max(8, insets.top + 4))
-            .padding(.trailing, max(8, insets.right + 4))
+            .padding(.trailing, max(8, insets.trailing + 4))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .accessibilityLabel("Motion visualization: \(motionMode.label)")
             .transition(.opacity)
@@ -250,7 +257,6 @@ struct StreamTileView: View {
 
     @ViewBuilder
     private var audioIndicator: some View {
-        let insets = Self.windowSafeArea
         Group {
             if client.audioTrack != nil {
                 AudioWaveformIndicator(
@@ -271,15 +277,9 @@ struct StreamTileView: View {
             }
         }
         .padding(.top, max(8, insets.top + 4))
-        .padding(.leading, max(8, insets.left + 4))
+        .padding(.leading, max(8, insets.leading + 4))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
-    }
-
-    private static var windowSafeArea: UIEdgeInsets {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first?.keyWindow?.safeAreaInsets ?? .zero
     }
 
     private var bottomBar: some View {
@@ -715,7 +715,6 @@ struct WebRTCVideoView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> RTCMTLVideoView {
         let view = RTCMTLVideoView()
-        log.info("video view created")
         view.videoContentMode = .scaleAspectFit
         view.clipsToBounds = true
         view.delegate = context.coordinator
@@ -754,7 +753,6 @@ struct WebRTCVideoView: UIViewRepresentable {
 
         func videoView(_ videoView: RTCVideoRenderer, didChangeVideoSize size: CGSize) {
             // didChangeVideoSize fires when actual decoded frames arrive.
-            log.info("video view size \(Int(size.width))x\(Int(size.height)) reported=\(self.didReportFrame)")
             guard !didReportFrame, size.width > 0, size.height > 0 else { return }
             didReportFrame = true
             let callback = onFirstFrame

@@ -11,6 +11,8 @@ struct ContentView: View {
     @State private var showSettings = false
     @State private var hideTimer: Task<Void, Never>?
     @State private var animateTokens = false
+    /// Measured screen safe area, handed to the tiles (see `tileSafeArea`).
+    @State private var safeArea = EdgeInsets()
 
     private let autoHideDelay: Duration = .seconds(4)
     private let haptic = UIImpactFeedbackGenerator(style: .light)
@@ -37,6 +39,7 @@ struct ContentView: View {
                 // Camera feeds
                 TileGridView()
                     .environment(\.showUI, showUI)
+                    .environment(\.tileSafeArea, safeArea)
                     .environment(\.toggleUI, { [self] in toggleUI() })
                     .ignoresSafeArea()
                     .onTapGesture { toggleUI() }
@@ -199,6 +202,17 @@ struct ContentView: View {
                             .transition(.scale(scale: 0.95).combined(with: .opacity))
                     }
                 }
+            }
+        }
+        // Measure the safe area here, in SwiftUI. The tiles used to read it from
+        // the key UIWindow inside their body; doing that while the first tile was
+        // being built re-entered the view update, and that tile never redrew
+        // again: it sat on its spinner while its stream played underneath.
+        .background {
+            GeometryReader { geo in
+                Color.clear
+                    .onAppear { safeArea = geo.safeAreaInsets }
+                    .onChange(of: geo.safeAreaInsets) { _, new in safeArea = new }
             }
         }
         .animation(.smooth(duration: 0.25), value: showUI)
