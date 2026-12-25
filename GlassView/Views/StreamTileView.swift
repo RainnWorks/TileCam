@@ -12,6 +12,10 @@ private struct ToggleUIKey: EnvironmentKey {
     static let defaultValue: () -> Void = {}
 }
 
+private struct TileSafeAreaKey: EnvironmentKey {
+    static let defaultValue = EdgeInsets()
+}
+
 extension EnvironmentValues {
     var showUI: Bool {
         get { self[ShowUIKey.self] }
@@ -21,6 +25,12 @@ extension EnvironmentValues {
         get { self[ToggleUIKey.self] }
         set { self[ToggleUIKey.self] = newValue }
     }
+    /// The screen's safe area, for tile controls. The grid ignores the safe area,
+    /// so ContentView measures it and passes it down.
+    var tileSafeArea: EdgeInsets {
+        get { self[TileSafeAreaKey.self] }
+        set { self[TileSafeAreaKey.self] = newValue }
+    }
 }
 
 struct StreamTileView: View {
@@ -29,6 +39,7 @@ struct StreamTileView: View {
     @EnvironmentObject var appState: AppState
     @Environment(\.showUI) private var showUI
     @Environment(\.toggleUI) private var toggleUI
+    @Environment(\.tileSafeArea) private var insets
     @StateObject private var client: WebRTCClient
 
     @State private var transform: CGAffineTransform
@@ -104,10 +115,13 @@ struct StreamTileView: View {
         .onChange(of: appState.isGlobalAudioEnabled) { _, _ in syncAudioState() }
         .onChange(of: appState.mutedStreamNames) { _, _ in syncAudioState() }
         .onChange(of: client.audioTrack) { _, _ in syncAudioState() }
+        .onChange(of: client.videoReady) { _, ready in
+            if ready { appState.warmUpPiP() }
+        }
         .task {
             appState.activeClients[stream.name] = client
             appState.activeTransforms[stream.name] = transform
-            await client.connect()
+            client.connect()
         }
         .onDisappear {
             appState.activeClients.removeValue(forKey: stream.name)
@@ -220,7 +234,6 @@ struct StreamTileView: View {
     @ViewBuilder
     private var motionToggle: some View {
         if showUI {
-            let insets = Self.windowSafeArea
             Button {
                 withAnimation(.smooth(duration: 0.2)) {
                     motionMode = motionMode.next
@@ -235,7 +248,7 @@ struct StreamTileView: View {
             .liquidGlassCircle()
             .contentShape(Rectangle())
             .padding(.top, max(8, insets.top + 4))
-            .padding(.trailing, max(8, insets.right + 4))
+            .padding(.trailing, max(8, insets.trailing + 4))
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .accessibilityLabel("Motion visualization: \(motionMode.label)")
             .transition(.opacity)
@@ -244,7 +257,6 @@ struct StreamTileView: View {
 
     @ViewBuilder
     private var audioIndicator: some View {
-        let insets = Self.windowSafeArea
         Group {
             if client.audioTrack != nil {
                 AudioWaveformIndicator(
@@ -265,15 +277,9 @@ struct StreamTileView: View {
             }
         }
         .padding(.top, max(8, insets.top + 4))
-        .padding(.leading, max(8, insets.left + 4))
+        .padding(.leading, max(8, insets.leading + 4))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .allowsHitTesting(false)
-    }
-
-    private static var windowSafeArea: UIEdgeInsets {
-        UIApplication.shared.connectedScenes
-            .compactMap { $0 as? UIWindowScene }
-            .first?.keyWindow?.safeAreaInsets ?? .zero
     }
 
     private var bottomBar: some View {
@@ -642,7 +648,7 @@ struct StreamTileView: View {
     private var unreachableOverlay: some View {
         Button {
             zoomHaptic.impactOccurred()
-            Task { await client.connect() }
+            client.connect()
         } label: {
             VStack(spacing: 6) {
                 Image(systemName: "wifi.exclamationmark")
@@ -671,7 +677,7 @@ struct StreamTileView: View {
 
             if !client.isRetrying {
                 Button {
-                    Task { await client.connect() }
+                    client.connect()
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.caption.weight(.bold))

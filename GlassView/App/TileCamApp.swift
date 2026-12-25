@@ -59,6 +59,8 @@ struct TileCamApp: App {
                 // Stop PiP rendering — no longer needed in foreground
                 PiPManager.shared.pause()
                 PiPManager.shared.userDismissed = false
+                // Keep PiP ready for the next trip to the Home Screen.
+                appState.warmUpPiP()
                 let streaming = !appState.serverURL.isEmpty && !appState.selectedStreams.isEmpty
                 UIApplication.shared.isIdleTimerDisabled = streaming && appState.keepScreenAwake
                 // Re-activate the shared audio session and rebuild the playout
@@ -119,7 +121,7 @@ struct TileCamApp: App {
                 // but no frames." Reconnecting here would thrash healthy peers.
                 continue
             default:
-                Task { await client.connect() }
+                client.connect()
             }
         }
     }
@@ -193,6 +195,16 @@ final class AppState: ObservableObject {
     /// Active clients ordered to match selectedStreams.
     var orderedActiveClients: [WebRTCClient] {
         selectedStreams.compactMap { activeClients[$0.name] }
+    }
+
+    /// Builds PiP ahead of time while the app is in the foreground and a tile
+    /// plays, so it can float the moment the user goes to the Home Screen.
+    func warmUpPiP() {
+        guard UIApplication.shared.applicationState == .active else { return }
+        PiPManager.shared.warmUp(
+            clients: orderedActiveClients.filter(\.videoReady),
+            viewports: StreamTileView.buildViewports(appState: self)
+        )
     }
 
     /// Clean suspend of all live media so iOS can suspend the app: close every

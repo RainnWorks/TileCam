@@ -1,0 +1,27 @@
+name: Attach build to App Store version
+
+# Sets an uploaded TestFlight build as the build of an App Store version (by
+# default 1.0), replacing the one there. Waits for processing first. Never
+# submits for review and changes nothing else in App Store Connect.
+on:
+  workflow_dispatch:
+    inputs:
+      build:
+        description: "Build number (the TestFlight run number)"
+        required: true
+      version:
+        description: "App Store version"
+        default: "1.0"
+
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install --quiet pyjwt cryptography
+      - run: python3 scripts/asc_attach_build.py "${{ inputs.build }}" "${{ inputs.version }}"
+        env:
+          RW_ASC_KEY_ID: ${{ secrets.RW_ASC_KEY_ID }}
+          RW_ASC_ISSUER_ID: ${{ secrets.RW_ASC_ISSUER_ID }}
+          RW_ASC_KEY_P8: ${{ secrets.RW_ASC_KEY_P8 }}

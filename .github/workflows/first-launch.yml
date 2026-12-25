@@ -1,0 +1,66 @@
+name: First launch
+
+# Launches TileCam in the simulator with cameras already saved and checks that
+# every tile, the first one included, reaches playing. Uses the public demo
+# go2rtc server only. No signing, no secrets.
+on:
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "Runner image. macos-15-intel is the fallback when Apple Silicon runners are short of capacity."
+        type: choice
+        default: macos-26
+        options:
+          - macos-26
+          - macos-15
+          - macos-15-intel
+
+concurrency:
+  group: first-launch-${{ github.sha }}-${{ inputs.runner || 'pr' }}
+  cancel-in-progress: true
+
+jobs:
+  first-launch:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: ${{ fromJSON(inputs.runner && format('["{0}"]', inputs.runner) || '["macos-26"]') }}
+    runs-on: ${{ matrix.runner }}
+    # The first-tile bug showed on Apple Silicon (macos-26). Intel is a manual
+    # fallback: its simulator is slow and the UI test part is skipped there.
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode with the iOS simulator SDK
+        run: |
+          set -euo pipefail
+          for xc in $(ls -d /Applications/Xcode*.app | sort -Vr); do
+            if DEVELOPER_DIR="$xc/Contents/Developer" xcodebuild -showsdks 2>/dev/null | grep -qi iphonesimulator; then
+              sudo xcode-select -s "$xc/Contents/Developer"; break
+            fi
+          done
+          xcodebuild -version
+
+      - name: Install xcodegen
+        run: |
+          curl -sSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp/xcodegen
+          echo "/tmp/xcodegen/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - run: xcodegen generate
+
+      - name: Cold launch with saved cameras
+        timeout-minutes: 60
+        run: bash ci/first-launch.sh
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-launch-${{ matrix.runner }}
+          path: |
+            build/first-launch/*.log
+            build/first-launch/*.png
+            build/first-launch/attachments
+          retention-days: 14

@@ -54,6 +54,16 @@ final class WebRTCClient: NSObject, ObservableObject {
     private var videoExpected = false
 
     private var retryTask: Task<Void, Never>?
+    /// The running connection attempt. Owned by the client, not by the caller,
+    /// so a SwiftUI `.task` being cancelled (tiles are laid out more than once on
+    /// launch) can never cancel the attempt halfway and leave it dead.
+    private var attemptTask: Task<Void, Never>?
+    /// Bumped whenever the peer connection is torn down. An attempt or callback
+    /// from an older connection compares its number and drops out, so it can't
+    /// tear down, retry or mark failed the connection that replaced it.
+    private var generation = 0
+    /// True once the current attempt has its answer from go2rtc.
+    private var negotiated = false
     private var audioLevelTimer: Task<Void, Never>?
     private var frameWatchdog: Task<Void, Never>?
     private var isManuallyDisconnected = false
@@ -74,6 +84,10 @@ final class WebRTCClient: NSObject, ObservableObject {
     /// How long to wait for a first decoded frame after negotiation before
     /// treating the connection as wedged and retrying.
     private static let firstFrameTimeout: TimeInterval = 10
+    /// How long a whole attempt (offer, go2rtc answer, ICE, first frame) may take
+    /// before it is restarted. Covers a negotiation step that never calls back,
+    /// which the post-negotiation watchdog can't see.
+    private static let attemptTimeout: TimeInterval = 20
 
     init(service: Go2RTCService, streamName: String) {
         self.factory = WebRTCFactory.shared.factory
@@ -87,7 +101,7 @@ final class WebRTCClient: NSObject, ObservableObject {
         WebRTCFactory.shared.ensureReady()
     }
 
-    func connect() async {
+    func connect() {
         // Idempotent: cold start rebuilds the tile once, re-running its `.task`
         // and firing connect() twice ~20ms apart. Tearing down a mid-negotiation
         // peer connection on the duplicate call ("set remote answer ... wrong
@@ -110,13 +124,21 @@ final class WebRTCClient: NSObject, ObservableObject {
         isUnreachable = false
         error = nil
 
-        await attemptConnection()
+        startAttempt()
+    }
+
+    /// Runs a fresh attempt in a task the client owns.
+    private func startAttempt() {
+        attemptTask?.cancel()
+        attemptTask = Task { [weak self] in
+            await self?.attemptConnection()
+        }
     }
 
     /// Called by the video view once a real decoded frame has rendered.
-    func markVideoReady() {
+    func markVideoReady(fromStats: Bool = false) {
         guard !videoReady else { return }
-        log.info("[\(self.streamName)] First video frame rendered")
+        log.info("[\(self.streamName)] First video frame \(fromStats ? "decoding (stats)" : "rendered (view)", privacy: .public)")
         videoReady = true
         frameWatchdog?.cancel()
         frameWatchdog = nil
@@ -125,23 +147,28 @@ final class WebRTCClient: NSObject, ObservableObject {
     /// Schedules a retry if no decoded video frame arrives within the timeout.
     /// Guards against the "ICE connected but no media flows" wedge where the
     /// peer connection never reports failure.
-    private func startFrameWatchdog() {
+    private func startFrameWatchdog(after timeout: TimeInterval = firstFrameTimeout) {
         frameWatchdog?.cancel()
+        let gen = generation
         frameWatchdog = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(Self.firstFrameTimeout))
-            guard let self, !Task.isCancelled else { return }
-            guard !self.videoReady, self.videoExpected else { return }
+            try? await Task.sleep(for: .seconds(timeout))
+            guard let self, !Task.isCancelled, gen == self.generation else { return }
+            // Before negotiation finishes we don't know yet whether video is
+            // coming, so a stalled negotiation counts as "no video" too.
+            guard !self.videoReady, self.videoExpected || !self.negotiated else { return }
             // The render view's first-frame signal (didChangeVideoSize) can be
             // missed on a same-resolution reconnect — the reused RTCMTLVideoView
             // never re-reports its size — which would loop this watchdog forever
             // on a stream that is actually playing. Before retrying, confirm with
             // the peer connection's own stats that no frames are decoding.
             if await self.isDecodingVideo() {
-                guard !Task.isCancelled else { return }
-                self.markVideoReady()
+                guard !Task.isCancelled, gen == self.generation else { return }
+                log.info("[\(self.streamName)] Watchdog: frames are decoding, marking ready")
+                self.markVideoReady(fromStats: true)
                 return
             }
-            log.warning("[\(self.streamName)] No video frame after \(Self.firstFrameTimeout)s — retrying")
+            guard gen == self.generation else { return }
+            log.warning("[\(self.streamName)] No video frame after \(timeout)s (negotiated=\(self.negotiated)) — retrying")
             self.error = self.error ?? "No video received"
             self.scheduleRetry()
         }
@@ -169,8 +196,11 @@ final class WebRTCClient: NSObject, ObservableObject {
     private func attemptConnection() async {
         log.info("[\(self.streamName)] attemptConnection (retry #\(self.retryCount))")
         tearDownPeerConnection()
+        let gen = generation
 
         connectionState = .new
+        // Whatever happens below, this attempt is restarted if no frame shows.
+        startFrameWatchdog(after: Self.attemptTimeout)
 
         let config = RTCConfiguration()
         config.sdpSemantics = .unifiedPlan
@@ -214,9 +244,11 @@ final class WebRTCClient: NSObject, ObservableObject {
         do {
             log.info("[\(self.streamName)] Creating SDP offer...")
             let offer = try await pc.offer(for: offerConstraints)
+            guard gen == generation else { return }
             log.info("[\(self.streamName)] SDP offer created (\(offer.sdp.count) bytes)")
 
             try await pc.setLocalDescription(offer)
+            guard gen == generation else { return }
             log.info("[\(self.streamName)] Local description set")
 
             log.info("[\(self.streamName)] Negotiating with go2rtc...")
@@ -224,11 +256,14 @@ final class WebRTCClient: NSObject, ObservableObject {
                 streamName: streamName,
                 offerSDP: offer.sdp
             )
+            guard gen == generation else { return }
             log.info("[\(self.streamName)] Got SDP answer (\(answerSDP.count) bytes)")
             log.info("[\(self.streamName)] Full answer SDP:\n\(answerSDP, privacy: .public)")
 
             let answer = RTCSessionDescription(type: .answer, sdp: answerSDP)
             try await pc.setRemoteDescription(answer)
+            guard gen == generation else { return }
+            negotiated = true
             log.info("[\(self.streamName)] Remote description set — waiting for ICE")
 
             // Best-effort fast path: tracks are often already wired on the
@@ -270,14 +305,27 @@ final class WebRTCClient: NSObject, ObservableObject {
             // the case where video is expected but no track/frame ever arrives.
             if videoExpected {
                 startFrameWatchdog()
+            } else {
+                // Audio-only camera: nothing to wait for.
+                frameWatchdog?.cancel()
+                frameWatchdog = nil
             }
-        } catch is CancellationError {
-            log.info("[\(self.streamName)] Connection cancelled")
         } catch {
+            // A newer attempt or a disconnect replaced this one: it owns the state.
+            guard gen == generation, !isManuallyDisconnected else {
+                log.info("[\(self.streamName)] Stale attempt ended: \(error)")
+                return
+            }
             log.error("[\(self.streamName)] Connection failed: \(error)")
             self.error = error.localizedDescription
             scheduleRetry()
         }
+    }
+
+    /// Whether a delegate callback comes from the live peer connection, not one
+    /// that has since been torn down and replaced.
+    private func isCurrent(_ pcID: ObjectIdentifier) -> Bool {
+        peerConnection.map(ObjectIdentifier.init) == pcID
     }
 
     // MARK: - Track assignment (idempotent)
@@ -360,6 +408,8 @@ final class WebRTCClient: NSObject, ObservableObject {
     }
 
     private func tearDownPeerConnection() {
+        generation += 1
+        negotiated = false
         audioLevelTimer?.cancel()
         audioLevelTimer = nil
         frameWatchdog?.cancel()
@@ -380,6 +430,8 @@ final class WebRTCClient: NSObject, ObservableObject {
         isActive = false
         retryTask?.cancel()
         retryTask = nil
+        attemptTask?.cancel()
+        attemptTask = nil
         audioLevelTimer?.cancel()
         audioLevelTimer = nil
         frameWatchdog?.cancel()
@@ -428,7 +480,7 @@ final class WebRTCClient: NSObject, ObservableObject {
             do {
                 try await Task.sleep(for: .seconds(delay))
                 guard let self, !Task.isCancelled else { return }
-                await self.attemptConnection()
+                self.startAttempt()
             } catch {
                 // Cancelled - do nothing
             }
@@ -456,7 +508,9 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
         log.info("[delegate] Stream added — video tracks: \(stream.videoTracks.count), audio tracks: \(stream.audioTracks.count)")
         let videoTrack = stream.videoTracks.first
         let audioTrack = stream.audioTracks.first
+        let pcID = ObjectIdentifier(peerConnection)
         Task { @MainActor in
+            guard self.isCurrent(pcID) else { return }
             if let videoTrack { self.assignVideoTrack(videoTrack) }
             if let audioTrack { self.assignAudioTrack(audioTrack) }
         }
@@ -469,7 +523,9 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didStartReceivingOn transceiver: RTCRtpTransceiver) {
         let track = transceiver.receiver.track
         log.info("[delegate] didStartReceivingOn mediaType=\(transceiver.mediaType.rawValue) trackKind=\(track?.kind ?? "nil", privacy: .public)")
+        let pcID = ObjectIdentifier(peerConnection)
         Task { @MainActor in
+            guard self.isCurrent(pcID) else { return }
             if let videoTrack = track as? RTCVideoTrack {
                 self.assignVideoTrack(videoTrack)
             } else if let audioTrack = track as? RTCAudioTrack {
@@ -482,7 +538,9 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didAdd rtpReceiver: RTCRtpReceiver, streams mediaStreams: [RTCMediaStream]) {
         let track = rtpReceiver.track
         log.info("[delegate] didAddReceiver trackKind=\(track?.kind ?? "nil", privacy: .public)")
+        let pcID = ObjectIdentifier(peerConnection)
         Task { @MainActor in
+            guard self.isCurrent(pcID) else { return }
             if let videoTrack = track as? RTCVideoTrack {
                 self.assignVideoTrack(videoTrack)
             } else if let audioTrack = track as? RTCAudioTrack {
@@ -501,7 +559,9 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
 
     nonisolated func peerConnection(_ peerConnection: RTCPeerConnection, didChange newState: RTCIceConnectionState) {
         log.info("[delegate] ICE connection state: \(String(describing: newState))")
+        let pcID = ObjectIdentifier(peerConnection)
         Task { @MainActor in
+            guard self.isCurrent(pcID) else { return }
             self.connectionState = newState
 
             switch newState {
@@ -527,7 +587,7 @@ extension WebRTCClient: RTCPeerConnectionDelegate {
                 log.warning("[\(self.streamName)] ICE disconnected — waiting 3s grace period")
                 Task {
                     try? await Task.sleep(for: .seconds(3))
-                    guard !Task.isCancelled else { return }
+                    guard !Task.isCancelled, self.isCurrent(pcID) else { return }
                     if self.connectionState == .disconnected {
                         log.warning("[\(self.streamName)] Still disconnected after grace period, retrying")
                         self.handleConnectionFailure()
