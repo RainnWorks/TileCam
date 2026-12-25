@@ -102,6 +102,7 @@ final class PiPManager: NSObject, ObservableObject {
     private override init() {
         super.init()
         isPossible = AVPictureInPictureController.isPictureInPictureSupported()
+        log.info("PiP supported on this device: \(self.isPossible)")
     }
 
     // MARK: - Public API

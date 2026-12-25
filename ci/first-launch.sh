@@ -99,7 +99,7 @@ sleep 60
 tl 30 xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null 2>&1 || true
 sleep 8
 tl 30 xcrun simctl io "$DEV" screenshot "$OUT/pip-home.png" >/dev/null 2>&1 || true
-pip=$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -E "PiP (did start|failed|will start|possible|prepared|controller)" | sed 's/.*\] //' | tr '\n' ';')
+pip=$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -E "PiP (supported|did start|failed|will start|possible|prepared|controller)" | sed 's/.*\] //' | tr '\n' ';')
 log "PiP: ${pip:-no PiP log lines}"; echo "- PiP: ${pip:-no PiP log lines}" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 stop_app
 
