@@ -22,6 +22,8 @@ tools that make them from the real app.
 - **Tiles are zoomed to fill**, the way a user gets by pinching. The app plays each tile with
   aspect fit; the capture test measures each tile and launches with the saved zoom
   (`streamViewStates`) that fills it. The app itself is unchanged.
+- **Picture in Picture is not shown.** It cannot start in the simulator, so it is in the
+  copy only.
 - **No prices, no other companies' logos** in screenshots. Camera brands appear only in the
   description text.
 - **Nothing is uploaded to App Store Connect from here** without the owner's go.
@@ -30,10 +32,18 @@ tools that make them from the real app.
 
 1. **Capture.** Push a change under `marketing/appstore/capture/` or to
    `TileCamUITests/AppStoreCaptureTests.swift`, or run the **App Store capture** workflow.
-   It builds the app for the simulator (no signing, no secrets) and runs three jobs:
-   iPhone 17 Pro Max, iPad Pro 13-inch, and an iPhone paired with an Apple Watch Ultra.
-   Each uploads an artifact with raw screenshots, the preview screen recording and the
-   beat marks.
+   It builds the app for the simulator (no signing, no secrets) and runs one job per line
+   of `capture/targets.txt`: iPhone 17 Pro Max and iPad Pro 13-inch (Apple Silicon runners,
+   one UI test per scene, plus the preview recording), and Apple Watch Ultra 3 (Intel
+   runner). `capture/scenes.txt` can limit a run to some tests. Each job uploads an
+   artifact with raw screenshots, the preview screen recording and the beat marks.
+
+   The Watch is shot without an iPhone: WatchConnectivity between simulators is
+   unreliable, so the Watch app runs its DEBUG-only demo feed (`-uiTestDemoFeed YES`,
+   `TileCamWatch/Services/DemoFeed.swift`), which reads the demo server directly and
+   crops frames the way the iPhone does. The iPhone tests use the DEBUG-only
+   `-uiTestKeepControls YES` so the controls do not hide while the simulator looks for a
+   button. CI checks that Release builds contain neither.
 2. **Download** the artifacts into one folder:
    `gh run download <run id> -D raw/` (gives `raw/capture-iphone`, `raw/capture-ipad`,
    `raw/capture-watch`), then lay them out as `raw/iphone`, `raw/ipad`, `raw/watch` with
