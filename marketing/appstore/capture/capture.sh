@@ -103,13 +103,20 @@ record_stop() { kill -INT "$REC" 2>/dev/null; wait "$REC" 2>/dev/null; sleep 1; 
 
 case "$TARGET" in
   iphone|ipad)
-    for m in testScreenA_Grid testScreenB_ZoomGrid testScreenC_SingleZoom \
-             testScreenD_Motion testScreenE_Audio testScreenF_Panels; do
-      runtest "$m" "screens-${m#testScreen}"
+    # scenes.txt can limit a run to some tests per device ("ipad testScreenD_Motion").
+    TESTS="testScreenA_Grid testScreenB_ZoomGrid testScreenC_SingleZoom testScreenD_Motion testScreenE_Audio testScreenF_Panels testPreview"
+    PICK=$(awk -v t="$TARGET" '$1==t {$1=""; print}' "$ROOT/marketing/appstore/capture/scenes.txt" 2>/dev/null)
+    [ -n "${PICK// }" ] && TESTS="$PICK"
+    log "tests: $TESTS"
+    for m in $TESTS; do
+      if [ "$m" = testPreview ]; then
+        record_start "$OUT/preview-raw.mov"
+        runtest testPreview preview
+        record_stop
+      else
+        runtest "$m" "screens-${m#testScreen}"
+      fi
     done
-    record_start "$OUT/preview-raw.mov"
-    runtest testPreview preview
-    record_stop
     ;;
   watch)
     # The Watch runs on its own with the debug-only demo feed (DemoFeed.swift):

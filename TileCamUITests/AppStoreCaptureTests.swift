@@ -267,6 +267,20 @@ final class AppStoreCaptureTests: TileCamUITestCase {
         return true
     }
 
+    /// Taps a tile's motion button until its label shows `mode`.
+    private func setMotion(_ app: XCUIApplication, _ name: String, to mode: String) -> Bool {
+        let button = app.otherElements["Stream: \(label(name))"].buttons.matching(
+            NSPredicate(format: "label BEGINSWITH 'Motion visualization'")).firstMatch
+        for _ in 0..<6 {
+            chrome(app, true, tapOn: name)
+            guard button.waitForExistence(timeout: 5) else { continue }
+            if button.label.hasSuffix(mode) { return true }
+            button.tap()
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        return button.exists && button.label.hasSuffix(mode)
+    }
+
     // MARK: - Screenshots
 
     // One test per scene: a failed lookup or launch in one scene ends only that
@@ -307,14 +321,16 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     func testScreenD_Motion() {
         let app = launchFilled(streams: four, focus: subject)
         Thread.sleep(forTimeInterval: 2)
-        // Each tap moves on one mode: off, Breathing, Motion Flow, Heat Map. Motion
-        // Flow is the one that reads in a still, so go straight there.
-        if cycleMotion(app, motionCam, times: 2) {
-            Thread.sleep(forTimeInterval: 4)
-            snap("03-motion-flow-chrome")
+        // Breathing tints moving parts in cyan, the one that reads in a still.
+        // Step the mode until the button says so (each tap: Off, Breathing,
+        // Motion Flow, Heat Map), rather than counting taps.
+        if setMotion(app, motionCam, to: "Breathing") {
+            Thread.sleep(forTimeInterval: 5)
+            chrome(app, true, tapOn: four[0])
+            snap("03-motion-breathing-chrome")
             chrome(app, false, tapOn: four[0])
             Thread.sleep(forTimeInterval: 2)
-            snap("03-motion-flow")
+            snap("03-motion-breathing")
         }
     }
 

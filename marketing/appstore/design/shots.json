@@ -22,7 +22,7 @@
     {
       "id": "03-motion",
       "layout": "device",
-      "raw": "03-motion-flow.png",
+      "raw": "03-motion-breathing.png",
       "accent": "#64d2ff",
       "kicker": "Motion view",
       "headline": "See the smallest<br>movement.",
@@ -88,7 +88,7 @@
     {
       "id": "03-motion",
       "layout": "device",
-      "raw": "03-motion-flow.png",
+      "raw": "03-motion-breathing.png",
       "accent": "#64d2ff",
       "kicker": "Motion view",
       "headline": "See the smallest movement.",
