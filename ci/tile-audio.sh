@@ -4,7 +4,8 @@
 #
 # Two sources, both public or synthetic, never a home camera:
 #   1. A go2rtc started here, serving two test cameras made by ffmpeg: a 440 Hz
-#      tone as PCMA 8 kHz (what Tapo-style RTSP cameras send) and an 880 Hz tone
+#      tone as PCMA 8 kHz in 100 ms packets (what Tapo-style RTSP cameras send,
+#      800 bytes a packet) and an 880 Hz tone
 #      as Opus 48 kHz.
 #   2. The public demo server (garden and porch have sound, Opus).
 #
@@ -47,7 +48,7 @@ chmod +x "$TOOLS/go2rtc"
 ffmpeg -hide_banner -loglevel error -y \
   -f lavfi -i testsrc2=size=640x360:rate=15 -f lavfi -i sine=frequency=440:sample_rate=8000 -t 20 \
   -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -g 15 \
-  -c:a pcm_alaw -ar 8000 -ac 1 "$TOOLS/tone_pcma.mkv"
+  -af asetnsamples=n=800:p=0 -c:a pcm_alaw -ar 8000 -ac 1 "$TOOLS/tone_pcma.mkv"
 ffmpeg -hide_banner -loglevel error -y \
   -f lavfi -i testsrc2=size=640x360:rate=15 -f lavfi -i sine=frequency=880:sample_rate=48000 -t 20 \
   -c:v libx264 -preset ultrafast -profile:v baseline -pix_fmt yuv420p -g 15 \
@@ -59,7 +60,7 @@ rtsp: { listen: "127.0.0.1:8554" }
 webrtc: { listen: ":8555" }
 ffmpeg: { bin: "$TOOLS/ffmpeg", file: "-re -stream_loop -1 -i {input}" }
 streams:
-  tone_pcma: "ffmpeg:$TOOLS/tone_pcma.mkv#video=copy#audio=copy"
+  tone_pcma: "exec:$TOOLS/ffmpeg -hide_banner -re -stream_loop -1 -i $TOOLS/tone_pcma.mkv -c copy -rtsp_transport tcp -f rtsp {output}"
   tone_opus: "ffmpeg:$TOOLS/tone_opus.mkv#video=copy#audio=copy"
 EOF
 "$TOOLS/go2rtc" -config "$TOOLS/go2rtc.yaml" > "$OUT/go2rtc.log" 2>&1 &
