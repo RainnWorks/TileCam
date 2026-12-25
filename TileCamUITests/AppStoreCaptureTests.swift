@@ -127,11 +127,15 @@ final class AppStoreCaptureTests: TileCamUITestCase {
 
     /// Pinches a playing tile open, if it is on screen with a usable frame (a tile
     /// mid-layout can report an infinite one, which XCUITest turns into a crash).
+    /// Pinches on the tile's cell, not the zoomed video inside it (which can reach
+    /// off screen, where XCUITest cannot compute a hit point).
     private func pinch(_ app: XCUIApplication, _ name: String) {
-        let t = tile(app, name)
-        guard t.exists, let f = (try? t.snapshot())?.frame,
-              f.width.isFinite, f.height.isFinite, f.width > 10, f.height > 10 else { return }
-        t.pinch(withScale: 2.4, velocity: 1.0)
+        let cell = app.otherElements["Stream: \(label(name))"]
+        let screen = app.frame
+        guard tile(app, name).exists, let f = (try? cell.snapshot())?.frame,
+              f.width.isFinite, f.height.isFinite, f.width > 10, f.height > 10,
+              screen.isEmpty || screen.contains(CGPoint(x: f.midX, y: f.midY)) else { return }
+        cell.pinch(withScale: 2.4, velocity: 1.0)
     }
 
     /// Taps a screen point without looking up an element.
@@ -159,7 +163,8 @@ final class AppStoreCaptureTests: TileCamUITestCase {
             guard f.width > 0, f.height > 0 else { continue }
             let r = f.width / f.height
             let va = videoAspect(name)
-            let fill = (r < va ? va / r : r / va) * 1.02
+            // A little over the exact fill, so rounding never leaves a hairline edge.
+            let fill = (r < va ? va / r : r / va) * 1.08
             let z = fill * (extraZoom[name] ?? 1)
             // Focus is a point in the video; aspect fit puts the video in a band of
             // the tile, so move it into tile coordinates.
@@ -213,8 +218,9 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     private func chrome(_ app: XCUIApplication, _ visible: Bool, tapOn name: String) {
         let probe = app.buttons["Settings"]
         if probe.exists == visible { return }
-        let t = tile(app, name)
-        if t.exists { t.tap() } else {
+        // Tap the middle of the tile's cell by position: the zoomed video inside
+        // can reach off screen, and XCUITest cannot hit an element there.
+        if let p = center(app.otherElements["Stream: \(label(name))"]) { tapPoint(app, p) } else {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         }
         Thread.sleep(forTimeInterval: 0.7)
@@ -301,15 +307,14 @@ final class AppStoreCaptureTests: TileCamUITestCase {
     func testScreenD_Motion() {
         let app = launchFilled(streams: four, focus: subject)
         Thread.sleep(forTimeInterval: 2)
-        for mode in ["breathing", "flow", "heatmap"] {
-            // Each tap moves on one mode: off, Breathing, Motion Flow, Heat Map.
-            if cycleMotion(app, motionCam, times: 1) {
-                Thread.sleep(forTimeInterval: 4)
-                snap("03-motion-\(mode)-chrome")
-                chrome(app, false, tapOn: four[0])
-                Thread.sleep(forTimeInterval: 2)
-                snap("03-motion-\(mode)")
-            }
+        // Each tap moves on one mode: off, Breathing, Motion Flow, Heat Map. Motion
+        // Flow is the one that reads in a still, so go straight there.
+        if cycleMotion(app, motionCam, times: 2) {
+            Thread.sleep(forTimeInterval: 4)
+            snap("03-motion-flow-chrome")
+            chrome(app, false, tapOn: four[0])
+            Thread.sleep(forTimeInterval: 2)
+            snap("03-motion-flow")
         }
     }
 
