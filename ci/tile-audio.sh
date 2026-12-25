@@ -19,7 +19,6 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="${OUT:-$ROOT/build/tile-audio}"
 DD="$ROOT/build/dd"
 DEMO="${TILECAM_TEST_SERVER:-https://tilecam-demo.thenairn.com}"
-WAIT="${AUDIO_WAIT:-45}"
 mkdir -p "$OUT"
 cd "$ROOT"
 log() { echo "[$(date +%H:%M:%S)] $*"; }
@@ -134,6 +133,25 @@ sys.exit(0 if ok else 1)"; then
   return $ok
 }
 
+# Waits (up to AUDIO_TIMEOUT s) until each named tile has logged audio stats
+# twice and the speaker meter twice since line $1, so a slow simulator start
+# isn't read as silence.
+wait_for_audio() {
+  local from=$1; shift
+  local t0 ok n
+  t0=$(date +%s)
+  while [ $(( $(date +%s) - t0 )) -lt "${AUDIO_TIMEOUT:-150}" ]; do
+    ok=1
+    for n in "$@"; do
+      [ "$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -cF "[$n] Audio stats:")" -ge 2 ] || ok=0
+    done
+    [ "$(tail -n +"$((from + 1))" "$OUT/app.log" | grep -cF "Playout meter:")" -ge 2 ] || ok=0
+    [ $ok = 1 ] && return 0
+    sleep 5
+  done
+  return 1
+}
+
 FAILED=0
 run_round() {
   local label=$1 server=$2 grid=$3
@@ -141,9 +159,10 @@ run_round() {
   local from
   from=$(wc -l < "$OUT/app.log")
   tl 60 xcrun simctl launch "$DEV" "$BUNDLE" -uiTestServerURL "$server" -uiTestStreams "$grid" >/dev/null
-  sleep "$WAIT"
-  tl 30 xcrun simctl io "$DEV" screenshot "$OUT/$label.png" >/dev/null 2>&1 || true
   IFS=',' read -ra NAMES <<< "$grid"
+  wait_for_audio "$from" "${NAMES[@]}" || log "$label: tiles slow to report audio"
+  sleep 10
+  tl 30 xcrun simctl io "$DEV" screenshot "$OUT/$label.png" >/dev/null 2>&1 || true
   check_round "$from" "$label" "${NAMES[@]}" || FAILED=1
 }
 
@@ -184,7 +203,8 @@ tl 30 xcrun simctl launch "$DEV" com.apple.Preferences >/dev/null 2>&1 || true
 sleep 8
 from=$(wc -l < "$OUT/app.log")
 tl 60 xcrun simctl launch "$DEV" "$BUNDLE" >/dev/null
-sleep "$WAIT"
+wait_for_audio "$from" tone_pcma tone_opus || log "back from the Home Screen: tiles slow to report audio"
+sleep 10
 check_round "$from" "back from the Home Screen" tone_pcma tone_opus || FAILED=1
 
 run_round demo "$DEMO" "garden,porch"
