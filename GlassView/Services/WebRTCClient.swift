@@ -386,25 +386,56 @@ final class WebRTCClient: NSObject, ObservableObject {
     private func startAudioLevelPolling() {
         audioLevelTimer?.cancel()
         audioLevelTimer = Task { [weak self] in
+            var tick = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(200))
                 guard let self, !Task.isCancelled, let pc = self.peerConnection else { continue }
+                tick += 1
+                // Every 5 s, log what the audio receiver is doing, so the app log
+                // shows whether this tile's sound is arriving and being played
+                // (CI's tile audio check reads these lines).
+                let logNow = tick % 25 == 0
                 pc.statistics { report in
                     Task { @MainActor [weak self] in
                         guard let self else { return }
                         var maxLevel: Float = 0
+                        var audioIn: RTCStatistics?
                         for (_, stats) in report.statistics {
                             if stats.type == "inbound-rtp",
-                               stats.values["kind"] as? String == "audio",
-                               let level = stats.values["audioLevel"] as? Double {
-                                maxLevel = max(maxLevel, Float(level))
+                               stats.values["kind"] as? String == "audio" {
+                                audioIn = stats
+                                if let level = stats.values["audioLevel"] as? Double {
+                                    maxLevel = max(maxLevel, Float(level))
+                                }
                             }
                         }
                         self.audioLevel = maxLevel
+                        if logNow { self.logAudioStats(audioIn, in: report) }
                     }
                 }
             }
         }
+    }
+
+    /// One line per tile: codec, packets in, samples played out, level, and
+    /// whether the track is enabled (unmuted).
+    private func logAudioStats(_ stats: RTCStatistics?, in report: RTCStatisticsReport) {
+        guard let stats else {
+            log.info("[\(self.streamName, privacy: .public)] Audio stats: no inbound audio")
+            return
+        }
+        let v = stats.values
+        var codec = "?"
+        if let codecID = v["codecId"] as? String,
+           let mime = report.statistics[codecID]?.values["mimeType"] as? String {
+            codec = mime
+        }
+        let packets = (v["packetsReceived"] as? NSNumber)?.intValue ?? 0
+        let samples = (v["totalSamplesReceived"] as? NSNumber)?.intValue ?? 0
+        let concealed = (v["concealedSamples"] as? NSNumber)?.intValue ?? 0
+        let level = (v["audioLevel"] as? NSNumber)?.doubleValue ?? 0
+        let enabled = audioTrack?.isEnabled ?? false
+        log.info("[\(self.streamName, privacy: .public)] Audio stats: codec=\(codec, privacy: .public) packets=\(packets) samples=\(samples) concealed=\(concealed) level=\(level) enabled=\(enabled)")
     }
 
     private func tearDownPeerConnection() {

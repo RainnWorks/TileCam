@@ -16,6 +16,9 @@ struct TileCamApp: App {
 
     init() {
         AudioSessionManager.configure()
+        #if DEBUG && os(iOS)
+        AudioSessionManager.installTestHooks()
+        #endif
         Task.detached(priority: .utility) {
             WebRTCClient.warmUp()
         }
@@ -342,11 +345,27 @@ final class AppState: ObservableObject {
         isGlobalAudioEnabled && !mutedStreamNames.contains(streamName)
     }
 
+    /// Every playing tile is heard at once by default. Mutes saved by an older
+    /// version (a long press, the top-bar switch) are cleared once, so
+    /// a camera silenced by accident long ago plays again after this update.
+    private static func applyMixedAudioDefaults() {
+        let key = "audioMixDefaultsApplied"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: "isGlobalAudioEnabled")
+        UserDefaults.standard.set([String](), forKey: "mutedStreamNames")
+        UserDefaults.standard.set(true, forKey: key)
+    }
+
+    /// Mutes or unmutes one tile. Unmuting a tile while everything is muted
+    /// turns sound back on for that tile only: the others stay quiet.
     func toggleStreamMute(_ streamName: String) {
-        if mutedStreamNames.contains(streamName) {
-            mutedStreamNames.remove(streamName)
-        } else {
+        if isStreamAudioEnabled(streamName) {
             mutedStreamNames.insert(streamName)
+        } else if !isGlobalAudioEnabled {
+            mutedStreamNames = Set(selectedStreams.map(\.name)).subtracting([streamName])
+            isGlobalAudioEnabled = true
+        } else {
+            mutedStreamNames.remove(streamName)
         }
     }
 
@@ -356,6 +375,7 @@ final class AppState: ObservableObject {
         #if DEBUG
         Self.applyUITestLaunchArguments()
         #endif
+        Self.applyMixedAudioDefaults()
         self.selectedStreams = LayoutStore.loadSelectedStreams()
         updateService()
         // Sync wrist behavior to Watch on launch

@@ -258,10 +258,19 @@ struct StreamTileView: View {
     @ViewBuilder
     private var audioIndicator: some View {
         Group {
-            if client.audioTrack != nil {
+            if client.audioTrack != nil && !appState.isStreamAudioEnabled(stream.name) {
+                // Muted: say so plainly, not with faint bars that look like quiet.
+                Image(systemName: "speaker.slash.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.orange)
+                    .padding(4)
+                    .background(.black.opacity(0.4), in: Circle())
+                    .transition(.opacity)
+                    .accessibilityLabel("Muted")
+            } else if client.audioTrack != nil {
                 AudioWaveformIndicator(
                     level: client.audioLevel,
-                    isMuted: !appState.isStreamAudioEnabled(stream.name)
+                    isMuted: false
                 )
             } else if client.audioUnavailable {
                 // Stream negotiated without a usable audio track. A small,
@@ -311,6 +320,10 @@ struct StreamTileView: View {
                 }
 
                 Spacer()
+
+                if client.audioTrack != nil {
+                    muteButton
+                }
 
                 if PhoneSessionManager.shared.isWatchReachable {
                     Button {
@@ -365,6 +378,27 @@ struct StreamTileView: View {
         .transition(.opacity)
         .accessibilityElement(children: .combine)
         .accessibilityLabel("\(stream.name.replacingOccurrences(of: "_", with: " ")), \(stateLabel)")
+    }
+
+    /// This tile's own sound on or off. Every unmuted tile plays at once.
+    private var muteButton: some View {
+        let audible = appState.isStreamAudioEnabled(stream.name)
+        return Button {
+            withAnimation(.smooth(duration: 0.2)) {
+                appState.toggleStreamMute(stream.name)
+            }
+            zoomHaptic.impactOccurred()
+        } label: {
+            Image(systemName: audible ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.system(size: 11))
+                .foregroundStyle(audible ? .white.opacity(0.8) : .orange.opacity(0.8))
+                .contentTransition(.symbolEffect(.replace))
+                .frame(width: 28, height: 22)
+                .background(.black.opacity(0.4), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .accessibilityIdentifier("tile-\(stream.name)-mute")
+        .accessibilityLabel(audible ? "Mute \(stream.name.replacingOccurrences(of: "_", with: " "))" : "Unmute \(stream.name.replacingOccurrences(of: "_", with: " "))")
     }
 
     /// Transform-independent escape hatch. Lives in the always-on-screen chrome (not on
